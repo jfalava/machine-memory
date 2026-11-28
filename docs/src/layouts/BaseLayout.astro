@@ -3,12 +3,16 @@ import "@fontsource/ibm-plex-sans";
 import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-sans/700.css";
-import "@fontsource/zilla-slab";
-import "@fontsource/zilla-slab/500.css";
-import "@fontsource/zilla-slab/600.css";
-import "@fontsource/zilla-slab/700.css";
 import "@fontsource/google-sans-code";
 import "@fontsource/google-sans-code/600.css";
+// Latin files for the faces every page shows above the fold. Navigation is
+// full page loads and fontsource uses font-display: swap, so without a
+// preload the first paint uses the fallback font and then jumps.
+import plex400 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url";
+import plex500 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2?url";
+import plex600 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2?url";
+import plex700 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2?url";
+import mono400 from "@fontsource/google-sans-code/files/google-sans-code-latin-400-normal.woff2?url";
 import "../styles/globals.css";
 import "../styles/prose.css";
 import { config } from "virtual:nimbus/config";
@@ -97,6 +101,15 @@ const llmsUrl = Astro.site
         window.__nbApplyTheme = applyTheme;
       })();
     </script>
+    {[plex400, plex500, plex600, plex700, mono400].map((href) => (
+      <link
+        rel="preload"
+        as="font"
+        type="font/woff2"
+        href={href}
+        crossorigin="anonymous"
+      />
+    ))}
     <NimbusHead
       title={title}
       description={description}
