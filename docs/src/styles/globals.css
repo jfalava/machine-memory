@@ -68,12 +68,11 @@
   --nb-toc-width: 18rem;
   --nb-content-max: 43.5rem;
 
-  /* Typography — IBM Plex Sans / Zilla Slab / Google Sans Code (jfa.dev) */
+  /* Typography — IBM Plex Sans / Google Sans Code (jfa.dev) */
   --nb-font-sans:
     "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --nb-font-serif:
-    "Zilla Slab", ui-serif, Georgia, Cambria, "Times New Roman", serif;
+  --nb-font-serif: ui-serif, Georgia, Cambria, "Times New Roman", serif;
   --nb-font-mono:
     "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     "Liberation Mono", "Courier New", monospace;
