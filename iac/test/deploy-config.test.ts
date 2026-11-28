@@ -1,7 +1,8 @@
-import { expect, spyOn, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { expect, test, vi } from "vitest";
 
 import {
   DEFAULT_DEPLOY_CONFIG,
@@ -24,22 +25,13 @@ const ENV_KEYS = [
 ] as const;
 
 function withCleanEnv(run: () => void): void {
-  const saved = new Map<string, string | undefined>();
   for (const key of ENV_KEYS) {
-    saved.set(key, Bun.env[key]);
-    delete Bun.env[key];
+    vi.stubEnv(key, undefined);
   }
   try {
     run();
   } finally {
-    for (const key of ENV_KEYS) {
-      const value = saved.get(key);
-      if (value === undefined) {
-        delete Bun.env[key];
-      } else {
-        Bun.env[key] = value;
-      }
-    }
+    vi.unstubAllEnvs();
   }
 }
 
@@ -102,8 +94,8 @@ test("env beats file", () => {
       path,
       JSON.stringify({ stackName: "from-file", docs: false }),
     );
-    Bun.env.MACHINE_MEMORY_STACK_NAME = "from-env";
-    Bun.env.MACHINE_MEMORY_DEPLOY_DOCS = "1";
+    vi.stubEnv("MACHINE_MEMORY_STACK_NAME", "from-env");
+    vi.stubEnv("MACHINE_MEMORY_DEPLOY_DOCS", "1");
     const config = loadDeployConfig({ configPath: path });
     expect(config.stackName).toBe("from-env");
     expect(config.docs).toBe(true);
@@ -118,7 +110,7 @@ test("overrides beat file and env", () => {
       path,
       JSON.stringify({ domain: "from-file.example", docs: true }),
     );
-    Bun.env.MACHINE_MEMORY_DOMAIN = "from-env.example";
+    vi.stubEnv("MACHINE_MEMORY_DOMAIN", "from-env.example");
     const config = loadDeployConfig({
       configPath: path,
       overrides: { domain: "from-flag.example", docs: false },
@@ -179,8 +171,8 @@ test("rejects a missing explicit config path", () => {
 test("warns and uses defaults when the env config path is missing", () => {
   withCleanEnv(() => {
     const path = join(tmpdir(), "missing-mm-deploy-env.json");
-    Bun.env.MACHINE_MEMORY_DEPLOY_CONFIG = path;
-    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.stubEnv("MACHINE_MEMORY_DEPLOY_CONFIG", path);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const config = loadDeployConfig();
       expect(config.configPath).toBeUndefined();

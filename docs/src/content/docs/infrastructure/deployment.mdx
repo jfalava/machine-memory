@@ -45,11 +45,12 @@ With no `domain`, the router is reachable at `https://<router-name>.<account>.wo
 
 ```sh
 git clone https://github.com/jfalava/machine-memory.git
-cd machine-memory/iac
-# optional: machine-memory.deploy.json in this directory or MACHINE_MEMORY_* env
+cd machine-memory
+bun install
+# optional: iac/machine-memory.deploy.json or MACHINE_MEMORY_* env
 CI=1 bun run deploy
-# first time against an existing account resource set:
-# CI=1 bunx alchemy deploy --yes --adopt
+# non-interactive; adopts an existing account resource set:
+# CI=1 bun run ci:deploy
 ```
 
 MCP OAuth references are optional at this stage. Without them the API still serves REST; MCP routes return `503` until you [enable the endpoint](/docs/mcp/enable).

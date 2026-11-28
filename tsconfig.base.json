@@ -7,18 +7,19 @@
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
     "plugins": [
       {
         "name": "@effect/language-service",
         // `effect-tsgo tsrs --noEmit` reports these diagnostics in the same pass as
-        // type errors. Errors and warnings fail the typecheck; suggestions do not.
-        // Every rule below is set explicitly so @effect/tsgo default changes cannot
-        // move the gate; rules added upstream later start at their defaults.
-        "ignoreEffectErrorsInTscExitCode": false,
-        "ignoreEffectWarningsInTscExitCode": false,
-        "ignoreEffectSuggestionsInTscExitCode": true,
+        // type errors. The plugin's exit policy stays at its default: errors and
+        // warnings fail the typecheck, suggestions do not. Every rule below is set
+        // explicitly so @effect/tsgo default changes cannot move the gate; rules
+        // added upstream later start at their defaults.
         // Unstable Effect v4 modules this project depends on by design. Any other
         // unstable API fails unstableApiUsage.
         "allowedUnstableApis": [

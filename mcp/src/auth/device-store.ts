@@ -51,7 +51,7 @@ export async function storeDeviceLogin(
         Date.now() + DEVICE_TTL_SECONDS * 1000,
       ),
   ]);
-  return results[1].meta.changes === 1;
+  return results[1]?.meta.changes === 1;
 }
 
 export async function readDeviceActivation(

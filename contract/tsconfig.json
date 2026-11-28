@@ -1,7 +1,6 @@
 {
-  "extends": "../tsconfig.effect.json",
+  "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "noUncheckedIndexedAccess": true,
     "types": ["bun-types"]
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

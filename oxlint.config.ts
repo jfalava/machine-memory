@@ -1,3 +1,4 @@
+import { recommended } from "@effect/tsgo/oxlint-presets";
 import { defineConfig, type DummyRuleMap } from "oxlint";
 
 // Oxlint rejects relative jsPlugins specifiers inside configs consumed via
@@ -142,19 +143,13 @@ const builtinRules: DummyRuleMap = {
   "import/no-mutable-exports": "error",
 };
 
-// Strict application base: type-aware linting over the built-in plugins plus
-// the vendored anti-slop rules. Workspace configs spread this and add their
-// own jsPlugins registration and ignorePatterns.
-//
-// Type checking is not oxlint's job here: each workspace's `typecheck` script
-// runs `effect-tsgo tsrs --noEmit` once, reporting TypeScript and Effect
-// diagnostics together. `typeCheck` stays off so lint never re-reports them.
-const base = defineConfig({
-  options: {
-    typeAware: true,
-    typeCheck: false,
-  },
+// Strict application base: type-aware linting over the built-in plugins, the
+// @effect/tsgo recommended preset and the vendored anti-slop rules. Options-free
+// because oxlint accepts `options.typeAware`/`typeCheck` only in the root config;
+// workspaces spread this and pass `--type-aware --type-check` on the command line.
+export const base = defineConfig({
   plugins: [
+    ...(recommended.plugins ?? []),
     "eslint",
     "react",
     "typescript",
@@ -181,23 +176,28 @@ const base = defineConfig({
     },
   ],
   rules: {
+    ...recommended.rules,
+    // tsconfig.base.json owns the Effect diagnostic policy and turns these off
+    // (see the reasons there); the preset would report them again as warnings.
+    "effecttsgo/any-unknown-in-error-context": "off",
+    "effecttsgo/schema-class-missing-brand": "off",
     ...builtinRules,
     ...antiSlopRules,
   },
 });
 
-// oxlint only accepts `options.typeAware`/`typeCheck` in the root config, so
-// workspaces spread this options-free variant and enable type-aware linting
-// via the `--type-aware` CLI flag instead.
-const { options: _options, ...workspaceBase } = base;
-export { workspaceBase };
-
 // Default config for the one-level-deep TypeScript workspaces. Object spread
 // instead of oxlint `extends`, which drops env/globals/overrides.
 export const workspaceConfig = defineConfig({
-  ...workspaceBase,
+  ...base,
   jsPlugins: antiSlopJsPlugins(".."),
   ignorePatterns: [...agentIgnores, "*.d.ts", "**/*.d.ts"],
 });
 
-export default base;
+export default defineConfig({
+  ...base,
+  options: {
+    typeAware: true,
+    typeCheck: true,
+  },
+});

@@ -13,11 +13,13 @@ sidebar:
 **Fix:** Export `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, then:
 
 ```sh
-cd iac
+# interactive, asks before applying
 CI=1 bun run deploy
-# or
-CI=1 bunx alchemy deploy --yes
+# non-interactive
+CI=1 bun run ci:deploy
 ```
+
+Run both from the repository root. They deploy the `production` stage.
 
 Trim trailing spaces on the account id (Wrangler rejects `"[id] "`).
 
@@ -30,10 +32,10 @@ Trim trailing spaces on the account id (Wrangler rejects `"[id] "`).
 **Fix:**
 
 ```sh
-CI=1 bunx alchemy deploy --yes --adopt
+CI=1 bun run ci:deploy
 ```
 
-Only adopt when you intend this checkout to manage the existing production names.
+`ci:deploy` passes `--adopt`. Only run it when you intend this checkout to manage the existing production names.
 
 ## Docs build
 
@@ -44,8 +46,8 @@ build can run directly from `docs/`:
 bun run build
 ```
 
-`bun run deploy` typechecks and builds first; use a clean `CLOUDFLARE_ACCOUNT_ID`
-without trailing spaces when deploying.
+The docs site deploys with the rest of the stack (`bun run deploy` from the
+repository root), which runs this build itself.
 
 ## MCP secrets after deploy
 

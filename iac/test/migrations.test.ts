@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
+
+import { expect, test } from "vitest";
 
 test("integrity triggers avoid nested END tokens in D1 HTTP batches", async () => {
   const sql = await readFile(

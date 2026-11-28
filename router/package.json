@@ -3,13 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "oxlint --type-aware && vitest run && bun run typecheck",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "lint": "oxlint --type-aware",
+    "lint": "oxlint --type-aware --type-check",
+    "lint:fix": "oxlint --type-aware --type-check --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "effect-tsgo tsrs --noEmit -p tsconfig.json"
+    "typecheck": "effect-tsgo tsrs --noEmit"
   },
   "dependencies": {
     "@cloudflare/workers-types": "catalog:types",
@@ -17,10 +19,8 @@
   },
   "devDependencies": {
     "bun-types": "catalog:types",
-    "oxfmt": "catalog:maintenance",
-    "oxlint": "catalog:maintenance",
-    "oxlint-tsgolint": "catalog:build",
-    "typescript": "catalog:build",
-    "vitest": "catalog:maintenance"
+    "oxfmt": "catalog:build",
+    "oxlint": "catalog:build",
+    "vitest": "catalog:build"
   }
 }

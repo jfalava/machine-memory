@@ -118,11 +118,19 @@ export const handleMigration = (ctx: ApiContext, body: JsonValue) =>
       statements.length === 0
         ? []
         : yield* d1.batch<{ id: number }>(statements);
-    const items = request.rows.map((row, i): MigrationItem => ({
-      source_id: row.source_id,
-      target_id: results[i * 3 + 2].results[0].id,
-      status: results[i * 3].results.length > 0 ? "inserted" : "duplicate",
-    }));
+    // Each row owns three statements; the third reads back its target id.
+    const items = request.rows.map((row, i): MigrationItem => {
+      const target = results[i * 3 + 2]?.results[0];
+      if (target === undefined) {
+        throw new Error(`D1 batch returned no target id for ${row.source_id}`);
+      }
+      const insertedRows = results[i * 3]?.results.length ?? 0;
+      return {
+        source_id: row.source_id,
+        target_id: target.id,
+        status: insertedRows > 0 ? "inserted" : "duplicate",
+      };
+    });
     const inserted = items.filter((item) => item.status === "inserted").length;
     return yield* HttpServerResponse.json(
       encodeResponse(MigrationSuccessSchema, {
