@@ -1,5 +1,3 @@
-import { expect, test } from "bun:test";
-
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { run, withProviders } from "@alchemy.run/test/Core";
 import { findProviderByType } from "alchemy/Provider";
@@ -9,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
+import { expect, test } from "vitest";
 
 test("existing Worker precreate does not wait for newly declared DO classes", async () => {
   const requests: string[] = [];

@@ -72,7 +72,11 @@ async function bundle(entry: string) {
     external: ["cloudflare:*", "node:*"],
     target: "es2022",
   });
-  return result.outputFiles[0].text;
+  const [output] = result.outputFiles;
+  if (output === undefined) {
+    throw new Error("esbuild produced no worker bundle");
+  }
+  return output.text;
 }
 
 beforeAll(async () => {
@@ -289,9 +293,11 @@ async function session(scope?: string): Promise<Session> {
 }
 
 function hidden(html: string, name: string): string {
-  const match = html.match(new RegExp(`name="${name}" value="([^"]+)"`));
-  expect(match, `missing ${name} in ${html}`).not.toBeNull();
-  return match![1];
+  const value = html.match(new RegExp(`name="${name}" value="([^"]+)"`))?.[1];
+  if (value === undefined) {
+    throw new Error(`missing ${name} in ${html}`);
+  }
+  return value;
 }
 
 async function consent(login: Session, mutate?: (auth: AuthRequest) => void) {

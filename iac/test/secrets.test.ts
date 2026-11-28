@@ -1,9 +1,8 @@
-import { expect, test } from "bun:test";
-
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { RuntimeContext } from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
+import { expect, test } from "vitest";
 
 import { readStoredSecret, SecretUnavailableError } from "../src/secrets";
 

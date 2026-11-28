@@ -1,15 +1,13 @@
 {
-  "extends": "../tsconfig.effect.json",
+  "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "moduleDetection": "force",
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "types": ["bun-types"],
-    "noFallthroughCasesInSwitch": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
     "paths": {
       "@/*": ["./src/*"]
     }
-  }
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
 }

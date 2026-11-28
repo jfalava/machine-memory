@@ -1,5 +1,3 @@
-import { expect, test } from "bun:test";
-
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { run } from "@alchemy.run/test/Core";
 import * as Alchemy from "alchemy";
@@ -10,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import { expect, test } from "vitest";
 
 import Api from "../../api/src/worker";
 import Mcp from "../../mcp/src/worker";

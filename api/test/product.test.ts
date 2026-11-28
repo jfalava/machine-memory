@@ -308,9 +308,9 @@ test("history snapshots updates without vector work and restores with optimistic
     tags: "database",
     update_count: 0,
   });
-  expect(history.result.results[0].revision_id).toBeTypeOf("number");
+  expect(history.result.results[0]!.revision_id).toBeTypeOf("number");
 
-  const revisionId = history.result.results[0].revision_id;
+  const revisionId = history.result.results[0]!.revision_id;
   const restored = await product("restore", {
     id,
     revision_id: revisionId,
@@ -404,7 +404,7 @@ test("history is scoped, paginated newest-first, and covers upserts, raw SQL, an
   });
   const wrongMemory = await productError("restore", {
     id: other,
-    revision_id: last.result.results[0].revision_id,
+    revision_id: last.result.results[0]!.revision_id,
     expected_update_count: 0,
   });
   expect(wrongMemory.status).toBe(404);
@@ -420,7 +420,7 @@ test("competing restores with the same current count allow exactly one mutation"
         productRoutePath("restore"),
         productBody({
           id,
-          revision_id: history.result.results[0].revision_id,
+          revision_id: history.result.results[0]!.revision_id,
           expected_update_count: 1,
         }),
       ),
@@ -643,7 +643,7 @@ test("restore replaces complete metadata, refreshes expiry, and can itself be un
   const history = await product("history", { id });
   const restored = await product("restore", {
     id,
-    revision_id: history.result.results[0].revision_id,
+    revision_id: history.result.results[0]!.revision_id,
     expected_update_count: 1,
   });
   expect(restored.status).toBe(200);
@@ -669,7 +669,7 @@ test("restore replaces complete metadata, refreshes expiry, and can itself be un
   const undoHistory = await product("history", { id });
   const undo = await product("restore", {
     id,
-    revision_id: undoHistory.result.results[0].revision_id,
+    revision_id: undoHistory.result.results[0]!.revision_id,
     expected_update_count: 2,
   });
   expect(undo.result.memory).toMatchObject({
@@ -691,7 +691,7 @@ test("restoring inactive state removes its vector without embedding snapshots", 
   const history = await product("history", { id });
   const restored = await product("restore", {
     id,
-    revision_id: history.result.results[0].revision_id,
+    revision_id: history.result.results[0]!.revision_id,
     expected_update_count: 2,
   });
   expect(restored.result.memory.status).toBe("deprecated");
@@ -716,7 +716,7 @@ test("replacement deletion snapshots dependents and permanently purges the delet
   const before = await job(id);
   const invalid = await productError("restore", {
     id,
-    revision_id: history.result.results[0].revision_id,
+    revision_id: history.result.results[0]!.revision_id,
     expected_update_count: 2,
   });
   expect(invalid.status).toBe(400);
@@ -727,7 +727,7 @@ test("replacement deletion snapshots dependents and permanently purges the delet
   ).toBe(0);
   const valid = await product("restore", {
     id,
-    revision_id: history.result.results[1].revision_id,
+    revision_id: history.result.results[1]!.revision_id,
     expected_update_count: 2,
   });
   expect(valid.result.memory).toMatchObject({
@@ -741,7 +741,7 @@ test("failed writes and invalid legacy restores leave both history and vector in
   const id = await insert();
   await product("update", { id, content: "current" });
   const history = await product("history", { id });
-  const revision = history.result.results[0].revision_id;
+  const revision = history.result.results[0]!.revision_id;
   const before = await job(id);
   await expect(
     db.batch([
@@ -1174,8 +1174,8 @@ test("hybrid ranks agreement above a keyword-only leader before truncation", asy
     limit: 1,
   });
   expect(result.status).toBe(200);
-  expect(result.result.results[0].id).toBe(both.result.id);
-  expect(result.result.results[0].id).not.toBe(first.result.id);
+  expect(result.result.results[0]!.id).toBe(both.result.id);
+  expect(result.result.results[0]!.id).not.toBe(first.result.id);
 });
 
 test("searches leave an expired status out, while writes and status searches still find it", async () => {
@@ -1278,13 +1278,13 @@ test("migration retries retain inactive records and distinct metadata by source 
   expect(
     await db
       .prepare("SELECT memory_type FROM memories WHERE id = ?")
-      .bind(first.result.items[1].target_id)
+      .bind(first.result.items[1]!.target_id)
       .first("memory_type"),
   ).toBe("gotcha");
   const other = await call("/migrate", MigrationSuccessSchema, {
     repository: "o/r",
     source: "db2",
-    rows: [rows[0]],
+    rows: [rows[0]!],
   });
   expect(other.result.inserted).toBe(1);
 });
@@ -1611,7 +1611,7 @@ test.each(["update", "delete"])(
     if (operation === "delete") {
       expect(deleteByIds).toHaveBeenCalledWith([String(id)]);
     } else {
-      expect(embed.mock.calls[1][0]).toContain("newer");
+      expect(embed.mock.calls[1]![0]).toContain("newer");
     }
     expect(await job(id)).toMatchObject({
       generation: 2,
@@ -1659,7 +1659,7 @@ test("an unchanged active memory is embedded once, repaired once, then left alon
     .run();
   await drain(now + 301 * 3_600_000);
   expect(embed).toHaveBeenCalledTimes(3);
-  expect(embed.mock.calls[2][0]).toContain("edited");
+  expect(embed.mock.calls[2]![0]).toContain("edited");
 });
 
 test("a drain reports when the next one is due, and nothing when the queue is empty", async () => {
@@ -1793,7 +1793,7 @@ test("verified writes require evidence, and evidence survives update, history, a
   });
   const restored = await product("restore", {
     id,
-    revision_id: history.result.results[0].revision_id,
+    revision_id: history.result.results[0]!.revision_id,
     expected_update_count: history.result.current_update_count,
   });
   expect(restored.status).toBe(200);

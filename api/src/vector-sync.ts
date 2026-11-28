@@ -61,15 +61,17 @@ export function parseEmbedding(output: JsonValue): number[] {
       data: Schema.Array(Schema.Array(Schema.Number.check(Schema.isFinite()))),
     }),
   )(output);
+  const [embedding] = decoded.data;
   if (
     decoded.data.length !== 1 ||
-    decoded.data[0].length !== EMBEDDING_DIMENSIONS
+    embedding === undefined ||
+    embedding.length !== EMBEDDING_DIMENSIONS
   ) {
     throw new Error(
       `Workers AI must return one ${EMBEDDING_DIMENSIONS}-dimensional embedding.`,
     );
   }
-  return [...decoded.data[0]];
+  return [...embedding];
 }
 
 export function aiEmbedding(ai: Ai, text: string): Promise<number[]> {

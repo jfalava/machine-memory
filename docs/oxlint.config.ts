@@ -1,13 +1,9 @@
 import { defineConfig } from "oxlint";
 
-import {
-  agentIgnores,
-  antiSlopJsPlugins,
-  workspaceBase,
-} from "../oxlint.config.ts";
+import { agentIgnores, antiSlopJsPlugins, base } from "../oxlint.config.ts";
 
 export default defineConfig({
-  ...workspaceBase,
+  ...base,
   jsPlugins: antiSlopJsPlugins(".."),
   ignorePatterns: [
     ...agentIgnores,
@@ -21,7 +17,7 @@ export default defineConfig({
   ],
   env: { node: true, browser: true, es2022: true },
   globals: {
-    ...workspaceBase.globals,
+    ...base.globals,
     Astro: "readonly",
     Fragment: "readonly",
   },
