@@ -6,9 +6,10 @@ import type { DummyRule, DummyRuleMap, OxlintConfig } from "oxlint";
 // @cloudflare/oxlint-config without its root-only options, which the default export adds.
 const { options: presetOptions, ...preset } = cloudflare;
 
-// The anti-slop rules the preset does not carry (tools/oxlint/anti-slop/UPSTREAM.md). Absolute
-// specifiers, as the preset uses, resolve the same from every workspace config.
-const antiSlop = new URL("./tools/oxlint/anti-slop/", import.meta.url).pathname;
+// The anti-slop rules the preset does not carry, published by @jfalava/ts-standard. Absolute
+// paths, as the preset uses, resolve the same from every workspace config.
+const antiSlop = new URL(import.meta.resolve("@jfalava/ts-standard/oxlint"))
+  .pathname;
 
 // Agent-tool directories can appear anywhere; never lint them as source.
 // Patterns resolve relative to each consuming config's directory.
@@ -29,9 +30,6 @@ export const agentIgnores = [
 const antiSlopRules: DummyRuleMap = {
   "oxc/no-accumulating-spread": "error",
   "anti-slop/no-module-mocking": "error",
-  "anti-slop/no-runtime-typeof": "error",
-  "anti-slop/no-shape-in-symbol-names": "error",
-  "anti-slop/no-unknown-parameters": "error",
   "anti-slop/require-safety-comment-for-type-assertion": "error",
 };
 
@@ -39,7 +37,9 @@ const antiSlopRules: DummyRuleMap = {
 const antiSlopEffect = {
   jsPlugin: {
     name: "anti-slop-effect",
-    specifier: `${antiSlop}effect/index.ts`,
+    specifier: new URL(
+      import.meta.resolve("@jfalava/ts-standard/oxlint/effect"),
+    ).pathname,
   },
   rules: {
     "anti-slop-effect/no-manual-effect-error-tag": "error",
@@ -143,9 +143,6 @@ const policyRules: DummyRuleMap = {
   "typescript/no-unsafe-type-assertion": "off",
   // Taste: `T[]` and `Array<T>` are both fine.
   "typescript/array-type": "off",
-  // anti-slop/no-unknown-parameters only accepts an unparsed `cause`, so catch callbacks keep
-  // that name.
-  "unicorn/catch-error-name": "off",
   // Effect idioms: `import * as Schema`, Data.TaggedError classes checked with instanceof, and
   // generator callbacks declared next to their Effect.gen.
   "import/no-namespace": "off",
@@ -208,7 +205,7 @@ const plugins: NonNullable<OxlintConfig["plugins"]> = [
 ];
 
 // Strict application base: type-aware linting over @cloudflare/oxlint-config, the @effect/tsgo
-// recommended preset, the vendored anti-slop remainder and this repo's rules, which win where
+// recommended preset, the anti-slop plugins and this repo's rules, which win where
 // they overlap. Options-free because oxlint accepts `options` only in the root config;
 // workspaces spread this and pass `--type-aware --type-check` on the command line.
 export const base = defineConfig({
@@ -216,7 +213,7 @@ export const base = defineConfig({
   plugins: plugins.filter((plugin, index) => plugins.indexOf(plugin) === index),
   jsPlugins: [
     ...(preset.jsPlugins ?? []),
-    { name: "anti-slop", specifier: `${antiSlop}index.ts` },
+    { name: "anti-slop", specifier: antiSlop },
   ],
   // The preset turns oxlint's correctness category off.
   categories: { correctness: "error" },
@@ -228,8 +225,6 @@ export const base = defineConfig({
   globals: {
     Bun: "readonly",
   },
-  // The anti-slop remainder is vendored; lint it where it comes from.
-  ignorePatterns: [...preset.ignorePatterns, "tools/**"],
   overrides: [
     ...(preset.overrides ?? []),
     {

@@ -79,11 +79,11 @@ export async function postProduct<R extends ProductRoute>(
         body: JSON.stringify(body),
       },
     );
-  } catch (cause) {
+  } catch (error) {
     throw new ProductApiError(
       500,
-      cause instanceof Error
-        ? `API product route unreachable: ${cause.message}`
+      error instanceof Error
+        ? `API product route unreachable: ${error.message}`
         : "API product route unreachable.",
     );
   }

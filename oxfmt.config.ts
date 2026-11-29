@@ -27,7 +27,6 @@ export default defineConfig({
   ignorePatterns: [
     "cli/**",
     "contract/**",
-    "tools/**",
     "docs/**",
     "node_modules/**",
     "api/**",

@@ -350,10 +350,10 @@ export function runCli(rawArgs: ReadonlyArray<string>) {
   let args: string[];
   try {
     args = protectDashedText(applyRepositoryFlags(rawArgs));
-  } catch (cause) {
+  } catch (error) {
     return Effect.sync(() => {
       printJson({
-        error: cause instanceof Error ? cause.message : "Invalid --repo.",
+        error: error instanceof Error ? error.message : "Invalid --repo.",
       });
       process.exitCode = 1;
     });

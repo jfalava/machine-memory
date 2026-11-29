@@ -105,9 +105,9 @@ async function currentVector(
       Schema.decodeUnknownSync(StoredMemoryRowSchema)(stored),
     );
     text = validateEmbeddingText(composeEmbeddingText(row), "Memory");
-  } catch (cause) {
+  } catch (error) {
     throw new UnembeddableMemoryError(
-      cause instanceof Error ? cause.message : String(cause),
+      error instanceof Error ? error.message : String(error),
     );
   }
   // Inactive rows need deletion, not a longer status-bearing embedding.

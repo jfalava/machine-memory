@@ -126,8 +126,8 @@ export function createMemoryServer(
         try {
           const success = await postProduct(route, prepare(args));
           return textResult([success.result]);
-        } catch (cause) {
-          return onError(cause);
+        } catch (error) {
+          return onError(error);
         }
       },
     );
@@ -249,8 +249,8 @@ export function createMemoryServer(
         return size.within_budget
           ? textResult([{ size }])
           : { ...textResult([{ size }]), isError: true as const };
-      } catch (cause) {
-        return errorResult(cause);
+      } catch (error) {
+        return errorResult(error);
       }
     },
   );

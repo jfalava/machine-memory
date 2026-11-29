@@ -22,10 +22,10 @@ export function appendCandidate(path: string, candidate: JsonObject): number {
   if (existsSync(file)) {
     try {
       candidates = [...decodeCandidates(readFileSync(file, "utf8"))];
-    } catch (cause) {
+    } catch (error) {
       throw new Error(
         `${path} is not a candidate file: it must hold a JSON array of memories. Name another file, or delete it.`,
-        { cause },
+        { cause: error },
       );
     }
   }

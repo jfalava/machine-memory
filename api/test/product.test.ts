@@ -200,10 +200,10 @@ function decode<S extends Schema.ConstraintDecoder<object>>(
       onExcessProperty: "error",
     })(reply.body);
     return { status: reply.status, ...body };
-  } catch (cause) {
+  } catch (error) {
     throw new Error(
       `${path} returned ${reply.status}: ${JSON.stringify(reply.body)}`,
-      { cause },
+      { cause: error },
     );
   }
 }
@@ -1810,7 +1810,7 @@ test("verified writes require evidence, and evidence survives update, history, a
     .prepare("UPDATE memories SET evidence = ? WHERE id = ?")
     .bind('["looks_right"]', id)
     .run()
-    .catch((cause: unknown) => cause);
+    .catch((error: unknown) => error);
   expect(String(invalid)).toContain("evidence must be a JSON array");
 });
 

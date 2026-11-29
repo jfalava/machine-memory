@@ -174,10 +174,10 @@ export function normalizeMigrationRequest(
       if (row.status === "active") {
         validateEmbeddingText(composeEmbeddingText(row), "Memory");
       }
-    } catch (cause) {
+    } catch (error) {
       return {
         ok: false,
-        error: `Invalid source_id ${row.source_id}: ${cause instanceof Error ? cause.message : "Invalid memory."}`,
+        error: `Invalid source_id ${row.source_id}: ${error instanceof Error ? error.message : "Invalid memory."}`,
       };
     }
   }

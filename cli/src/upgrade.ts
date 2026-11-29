@@ -181,14 +181,14 @@ function fetchWithTimeout(
 
     try {
       return await fetch(url, { ...init, signal: controller.signal });
-    } catch (cause) {
+    } catch (error) {
       if (controller.signal.aborted) {
         throw new UpgradeError({
           error: `${requestLabel}: request timed out after ${timeoutMs}ms`,
         });
       }
       throw new UpgradeError({
-        error: `${requestLabel}: ${errorMessage(cause)}`,
+        error: `${requestLabel}: ${errorMessage(error)}`,
       });
     } finally {
       clearTimeout(timer);
@@ -616,7 +616,7 @@ function replaceBinary(
     });
 
     yield* replace.pipe(
-      Effect.catch((cause) =>
+      Effect.catch((error) =>
         Effect.gen(function* () {
           if (yield* fileSystem.exists(backupPath)) {
             yield* fileSystem.rename(backupPath, targetPath);
@@ -630,13 +630,13 @@ function replaceBinary(
           Effect.mapError(
             (cleanupCause) =>
               new UpgradeError({
-                error: `Upgrade failed: ${errorMessage(cause)}; cleanup failed: ${errorMessage(cleanupCause)}`,
+                error: `Upgrade failed: ${errorMessage(error)}; cleanup failed: ${errorMessage(cleanupCause)}`,
               }),
           ),
           Effect.andThen(
             Effect.fail(
               new UpgradeError({
-                error: `Upgrade failed: ${errorMessage(cause)}`,
+                error: `Upgrade failed: ${errorMessage(error)}`,
               }),
             ),
           ),

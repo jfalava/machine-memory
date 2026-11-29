@@ -137,10 +137,10 @@ export function readRepositoryPin(cwd = process.cwd()): string | undefined {
   let pinned: string;
   try {
     pinned = decodePin(readFileSync(path, "utf8")).repository.trim();
-  } catch (cause) {
+  } catch (error_) {
     throw new Error(
       `${path} is not a repository pin. It must hold {"repository": "<slug>"}; run 'machine-memory init' to rewrite it, or delete it.`,
-      { cause },
+      { cause: error_ },
     );
   }
   const error = repositorySlugError(pinned);

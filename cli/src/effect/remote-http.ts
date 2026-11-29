@@ -56,10 +56,10 @@ async function readPayload<T>(
     let parsed: JsonValue;
     try {
       parsed = parseJson(text);
-    } catch (cause) {
+    } catch (error) {
       throw new Error(
         `${options.service} returned non-JSON HTTP ${response.status}.`,
-        { cause },
+        { cause: error },
       );
     }
     const payload = jsonObject(parsed);
@@ -74,11 +74,11 @@ async function readPayload<T>(
       throw new Error("response was not a JSON object");
     }
     return payload;
-  } catch (cause) {
+  } catch (error) {
     const contentType = response.headers.get("content-type") ?? "unknown";
     throw new Error(
       `${options.service} returned non-JSON HTTP ${response.status} (${contentType}).`,
-      { cause },
+      { cause: error },
     );
   }
 }

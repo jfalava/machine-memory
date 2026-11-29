@@ -141,7 +141,6 @@ type GithubTokenResponse = {
   errorDescription: string | null;
 };
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this decoder is the response I/O boundary.
 function decodeGithubTokenResponse(value: unknown): GithubTokenResponse {
   try {
     const decoded = Schema.decodeUnknownSync(GithubTokenResponseSchema)(value);

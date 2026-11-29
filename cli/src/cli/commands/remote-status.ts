@@ -51,12 +51,12 @@ async function workerStatus(url: string, token: string | undefined) {
       headers,
       body: "{}",
     });
-  } catch (cause) {
+  } catch (error) {
     return {
       ...base,
       ok: false,
       reachable: false,
-      note: `The Worker could not be reached: ${cause instanceof Error ? cause.message : String(cause)}`,
+      note: `The Worker could not be reached: ${error instanceof Error ? error.message : String(error)}`,
     };
   }
   if (!response.ok) {
