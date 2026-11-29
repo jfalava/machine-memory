@@ -16,7 +16,7 @@ describe("evidence metadata", () => {
       "user_requirement",
       "tested_behavior",
     ]);
-    expect(() => decode(["verified"])).toThrow();
+    expect(() => decode(["verified"])).toThrow('Expected "user_requirement"');
     expect(() => decode(["tested_behavior", "tested_behavior"])).toThrow(
       "unique",
     );
@@ -26,8 +26,10 @@ describe("evidence metadata", () => {
     const decode = Schema.decodeUnknownSync(ValidationGapsSchema);
     expect(decode(["Safari not tested"])).toEqual(["Safari not tested"]);
     expect(() => decode(["  "])).toThrow("blank");
-    expect(() => decode(["x".repeat(301)])).toThrow();
-    expect(() => decode(Array.from({ length: 17 }, () => "gap"))).toThrow();
+    expect(() => decode(["x".repeat(301)])).toThrow("length of at most 300");
+    expect(() => decode(Array.from({ length: 17 }, () => "gap"))).toThrow(
+      "length of at most 16",
+    );
   });
 
   it("decodes stored JSON text and tolerates pre-migration rows", () => {

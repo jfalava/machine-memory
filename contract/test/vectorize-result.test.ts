@@ -21,15 +21,21 @@ describe("Vectorize result contract", () => {
     );
   });
   it.each([
-    { count: 1, matches: [{ id: "7", score: "0.8" }] },
-    { count: 1, matches: [{ id: "", score: 0.8 }] },
-    { count: -1, matches: [] },
-    { count: 1, matches: [{ id: "7", score: Infinity }] },
-    { count: 1, matches: [{ id: "7", score: 0.8, metadata: [] }] },
-    { arbitrary: "json" },
-  ])("rejects malformed results: %j", (body) => {
+    [{ count: 1, matches: [{ id: "7", score: "0.8" }] }, "Expected number"],
+    [{ count: 1, matches: [{ id: "", score: 0.8 }] }, "length of at least 1"],
+    [{ count: -1, matches: [] }, "greater than or equal to 0"],
+    [
+      { count: 1, matches: [{ id: "7", score: Infinity }] },
+      "Expected a finite number",
+    ],
+    [
+      { count: 1, matches: [{ id: "7", score: 0.8, metadata: [] }] },
+      "Expected object",
+    ],
+    [{ arbitrary: "json" }, "Missing key"],
+  ])("rejects malformed results: %j", (body, message) => {
     expect(() =>
       Schema.decodeUnknownSync(VectorizeSearchResultSchema)(body),
-    ).toThrow();
+    ).toThrow(message);
   });
 });

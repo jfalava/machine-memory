@@ -107,9 +107,8 @@ describe("Effect application boundaries", () => {
         ),
       );
       expect(Exit.isFailure(exit)).toBe(true);
-      if (Exit.isFailure(exit)) {
-        expect(Cause.pretty(exit.cause)).toContain(guidance);
-      }
+      const failure = Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "";
+      expect(failure).toContain(guidance);
     } finally {
       fetch.mockRestore();
     }
@@ -181,7 +180,7 @@ describe("Effect application boundaries", () => {
   });
 
   it("queues reindex atomically on the server without indexing client snapshots", async () => {
-    const run = vi.fn((_sql: string, _params?: unknown[]) =>
+    const run = vi.fn<MemoryDatabaseApi["run"]>((_sql, _params) =>
       Effect.succeed({ changes: 1 }),
     );
     const database: MemoryDatabaseApi = {
@@ -300,7 +299,7 @@ describe("Effect application boundaries", () => {
   it.each(reindexCases)(
     "reindex narrows the queued rows: $flags",
     async ({ flags, where, params }) => {
-      const run = vi.fn((_sql: string, _params?: unknown[]) =>
+      const run = vi.fn<MemoryDatabaseApi["run"]>((_sql, _params) =>
         Effect.succeed({ changes: 1 }),
       );
       const info = vi
@@ -318,11 +317,13 @@ describe("Effect application boundaries", () => {
         );
         expect(exit._tag).toBe("Success");
         const [sql, bound] = run.mock.calls[0] ?? [];
+        // oxlint-disable vitest/no-conditional-expect -- the expectations depend on this case's parameters; splitting the table is a test rewrite.
         if (where === undefined) {
           expect(sql).not.toContain("WHERE");
         } else {
           expect(String(sql).replaceAll(/\s+/g, " ")).toContain(where);
         }
+        // oxlint-enable vitest/no-conditional-expect
         expect(sql).toContain("queued_at = unixepoch() * 1000");
         expect(bound).toEqual(params);
       } finally {
@@ -332,7 +333,9 @@ describe("Effect application boundaries", () => {
   );
 
   it("reindex refuses --id together with --all-repos", async () => {
-    const run = vi.fn(() => Effect.succeed({ changes: 1 }));
+    const run = vi.fn<MemoryDatabaseApi["run"]>(() =>
+      Effect.succeed({ changes: 1 }),
+    );
     const exit = await Effect.runPromiseExit(
       Effect.suspend(() =>
         handleReindexCommand(
@@ -357,7 +360,7 @@ describe("Effect application boundaries", () => {
 
   it("index status reports pending, retrying and parked records with their errors", async () => {
     const now = Date.now();
-    const get = vi.fn((_sql: string, _params?: unknown[]) =>
+    const get = vi.fn<MemoryDatabaseApi["get"]>((_sql, _params) =>
       Effect.succeed({
         pending: 3,
         retrying: 2,
@@ -366,7 +369,7 @@ describe("Effect application boundaries", () => {
         unindexed: 4,
       }),
     );
-    const all = vi.fn((_sql: string, _params?: unknown[]) =>
+    const all = vi.fn<MemoryDatabaseApi["all"]>((_sql, _params) =>
       Effect.succeed([
         { error: "AI unavailable", parked: 0, count: 2, ids: "4,5" },
         {
@@ -418,7 +421,7 @@ describe("Effect application boundaries", () => {
   });
 
   it("index status --all-repos reads every repository", async () => {
-    const get = vi.fn((_sql: string, _params?: unknown[]) =>
+    const get = vi.fn<MemoryDatabaseApi["get"]>((_sql, _params) =>
       Effect.succeed({
         pending: 0,
         retrying: 0,
@@ -549,7 +552,9 @@ describe("Effect application boundaries", () => {
       url: "https://stored.example/query",
       token: "stored-token",
     });
-    const secretsGet = vi.fn().mockResolvedValue(storedCredentials);
+    const secretsGet = vi
+      .fn<typeof Bun.secrets.get>()
+      .mockResolvedValue(storedCredentials);
     vi.stubGlobal("Bun", { secrets: { get: secretsGet } });
 
     try {

@@ -58,7 +58,9 @@ describe("codec", () => {
     const invalid = { ok: true, error: "boom" };
     // SAFETY: deliberately invalid domain value to prove encoding fails closed.
     const invalidBody = invalid as ErrorBody;
-    expect(() => encodeResponse(ErrorBodySchema, invalidBody)).toThrow();
+    expect(() => encodeResponse(ErrorBodySchema, invalidBody)).toThrow(
+      "Expected false",
+    );
   });
 
   it("decodeResponse fails open and logs", () => {
@@ -73,9 +75,10 @@ describe("codec", () => {
   it("decodeRequest returns structured errors", () => {
     const bad = decodeRequest(QueryRequestSchema, { operation: "nope" });
     expect(bad.ok).toBe(false);
-    if (!bad.ok) {
-      expect(bad.error.length).toBeGreaterThan(0);
+    if (bad.ok) {
+      return;
     }
+    expect(bad.error.length).toBeGreaterThan(0);
   });
 });
 
@@ -121,22 +124,23 @@ describe("api request schemas", () => {
       ],
     });
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      const normalized = normalizeMigrationRequest(result.value);
-      expect(normalized.ok).toBe(true);
-      if (!normalized.ok) {
-        return;
-      }
-      expect(normalized.value.rows[0]).toMatchObject({
-        memory_type: "convention",
-        status: "active",
-        certainty: "inferred",
-        tags: "",
-        refs: "[]",
-        superseded_by_source_id: null,
-        expires_after_days: null,
-      });
+    if (!result.ok) {
+      return;
     }
+    const normalized = normalizeMigrationRequest(result.value);
+    expect(normalized.ok).toBe(true);
+    if (!normalized.ok) {
+      return;
+    }
+    expect(normalized.value.rows[0]).toMatchObject({
+      memory_type: "convention",
+      status: "active",
+      certainty: "inferred",
+      tags: "",
+      refs: "[]",
+      superseded_by_source_id: null,
+      expires_after_days: null,
+    });
   });
 
   it("applies vectorize search defaults and optional filters", () => {
@@ -145,11 +149,12 @@ describe("api request schemas", () => {
       query: "deploy",
     });
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      const normalized = normalizeVectorizeSearchRequest(result.value);
-      expect(normalized.top_k).toBe(8);
-      expect(normalized.status).toBeUndefined();
+    if (!result.ok) {
+      return;
     }
+    const normalized = normalizeVectorizeSearchRequest(result.value);
+    expect(normalized.top_k).toBe(8);
+    expect(normalized.status).toBeUndefined();
   });
 
   it("rejects duplicate migration source_ids", () => {
@@ -162,12 +167,13 @@ describe("api request schemas", () => {
       ],
     });
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(normalizeMigrationRequest(result.value)).toEqual({
-        ok: false,
-        error: "Duplicate source_id 1.",
-      });
+    if (!result.ok) {
+      return;
     }
+    expect(normalizeMigrationRequest(result.value)).toEqual({
+      ok: false,
+      error: "Duplicate source_id 1.",
+    });
   });
 
   it("round-trips migration success envelopes", () => {

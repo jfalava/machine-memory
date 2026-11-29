@@ -134,6 +134,8 @@ const builtinRules: DummyRuleMap = {
   "max-statements": ["error", 20],
   "import/no-duplicates": "error",
   "import/no-mutable-exports": "error",
+  // Vitest's expect takes a failure message as its second argument.
+  "vitest/valid-expect": ["error", { maxArgs: 2 }],
 };
 
 // Preset rules left as this repo had them, or turned off for good.
@@ -151,15 +153,6 @@ const policyRules: DummyRuleMap = {
   "array-callback-return": "off",
 };
 
-// Correctness rules that warn until their findings are fixed (counts in the lint output).
-const warnRules: DummyRuleMap = {
-  "vitest/no-conditional-expect": "warn",
-  "vitest/require-mock-type-parameters": "warn",
-  "vitest/valid-expect": "warn",
-  "vitest/require-to-throw-message": "warn",
-  "vitest/expect-expect": "warn",
-};
-
 const rules: DummyRuleMap = {
   ...preset.rules,
   ...recommended.rules,
@@ -170,7 +163,6 @@ const rules: DummyRuleMap = {
   ...builtinRules,
   ...antiSlopRules,
   ...policyRules,
-  ...warnRules,
 };
 
 // The preset relaxes these in test files; tests stay as strict as the rest of the code.

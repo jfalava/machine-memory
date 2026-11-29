@@ -30,22 +30,28 @@ import {
   parseEmbedding,
   wakeAlarmAt,
 } from "../src/vector-sync";
+import type { VectorSyncResources } from "../src/vector-sync";
 import { createApiHandlers } from "../src/worker";
 
 let mf: Miniflare;
 let db: D1Database;
 const values = Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.25);
-const embed = vi.fn(async (_text: string) => values);
-const upsert = vi.fn(async (_vectors: VectorizeVector[]) => ({
-  mutationId: "test",
-}));
-const deleteByIds = vi.fn(async (_ids: string[]) => ({ mutationId: "test" }));
+const embed = vi.fn<VectorSyncResources["embed"]>(async (_text) => values);
+const upsert = vi.fn<VectorSyncResources["index"]["upsert"]>(
+  async (_vectors) => ({ mutationId: "test" }),
+);
+const deleteByIds = vi.fn<VectorSyncResources["index"]["deleteByIds"]>(
+  async (_ids) => ({ mutationId: "test" }),
+);
 const index = { upsert, deleteByIds };
-const aiRun = vi.fn(() => Effect.succeed({ data: [values] }));
-const query = vi.fn((): Effect.Effect<VectorizeMatches> =>
+const aiRun = vi.fn<Cloudflare.Workers.AIClient["run"]>(() =>
+  Effect.succeed({ data: [values] }),
+);
+const query = vi.fn<Cloudflare.Vectorize.SearchIndexClient["query"]>(() =>
   Effect.succeed({ count: 0, matches: [] }),
 );
-const wake = vi.fn(() => undefined);
+// createApiHandlers runs it as Effect.sync(wake).
+const wake = vi.fn<() => void>(() => undefined);
 
 beforeAll(async () => {
   mf = new Miniflare({
@@ -150,8 +156,7 @@ async function send(path: string, body: JsonValue): Promise<Reply> {
   };
   const ai: Cloudflare.Workers.AIClient = {
     raw: unused(),
-    // SAFETY: handlers only call the embedding model, whose output shape the
-    // mock returns; the generic per-model signature cannot be mocked directly.
+    // Handlers only call the embedding model, whose output shape the mock returns.
     run: aiRun,
     models: unused,
     model: () => {
@@ -752,7 +757,7 @@ test("failed writes and invalid legacy restores leave both history and vector in
         .bind(id),
       db.prepare("UPDATE memories SET refs = 'not json' WHERE id = ?").bind(id),
     ]),
-  ).rejects.toThrow();
+  ).rejects.toThrow("refs must be a JSON string array");
   for (const [column, value, message] of [
     ["refs", "not json", "current schema"],
     ["refs", "[]", "over by 100 bytes of 2,000"],
@@ -1610,11 +1615,13 @@ test.each(["update", "delete"])(
     expect(upsert).not.toHaveBeenCalled();
     expect((await job(id))?.delivered_generation).toBe(0);
     await drain();
+    // oxlint-disable vitest/no-conditional-expect -- the expectations depend on this case's parameters; splitting the table is a test rewrite.
     if (operation === "delete") {
       expect(deleteByIds).toHaveBeenCalledWith([String(id)]);
     } else {
       expect(embed.mock.calls[1]![0]).toContain("newer");
     }
+    // oxlint-enable vitest/no-conditional-expect
     expect(await job(id)).toMatchObject({
       generation: 2,
       delivered_generation: 2,
@@ -1713,22 +1720,28 @@ test("a request wakes an idle coordinator but never shortens the pause after a d
 
 test("embedding parser rejects invalid dimensions and nonfinite values", () => {
   expect(parseEmbedding({ data: [values] })).toEqual(values);
-  expect(() => parseEmbedding({ data: [[1]] })).toThrow();
+  expect(() => parseEmbedding({ data: [[1]] })).toThrow(
+    "one 1024-dimensional embedding",
+  );
   expect(() =>
     parseEmbedding({ data: [[...values.slice(1), Number.NaN]] }),
-  ).toThrow();
+  ).toThrow("Expected a finite number");
 });
 
 test.each([
-  ["memory_type", "typo"],
-  ["status", "typo"],
-  ["certainty", "typo"],
-  ["update_count", -1],
-  ["update_count", 1.5],
-  ["expires_after_days", 1.5],
+  ["memory_type", "typo", "invalid memory metadata"],
+  ["status", "typo", "invalid memory metadata"],
+  ["certainty", "typo", "invalid memory metadata"],
+  ["update_count", -1, "invalid memory metadata"],
+  ["update_count", 1.5, "invalid memory metadata"],
+  [
+    "expires_after_days",
+    1.5,
+    "expiry requires a status memory and positive days",
+  ],
 ] as const)(
   "raw SQL cannot poison reads with invalid %s = %s",
-  async (field, value) => {
+  async (field, value, message) => {
     const id = (
       await product("add", { content: "original", memory_type: "status" })
     ).result.id;
@@ -1741,13 +1754,13 @@ test.each([
         )
         .bind("o/r", "bad insert", ...params)
         .run(),
-    ).rejects.toThrow();
+    ).rejects.toThrow(message);
     await expect(
       db
         .prepare(`UPDATE memories SET ${field} = ? WHERE id = ?`)
         .bind(value, id)
         .run(),
-    ).rejects.toThrow();
+    ).rejects.toThrow(message);
     expect(
       await db.prepare("SELECT count(*) AS n FROM memories").first("n"),
     ).toBe(1);

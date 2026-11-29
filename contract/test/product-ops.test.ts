@@ -41,11 +41,12 @@ describe("product ops schemas", () => {
       query: "deploy",
     });
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      const normalized = normalizeMemoryQueryArgs(result.value);
-      expect(normalized.mode).toBe("hybrid");
-      expect(normalized.limit).toBe(8);
+    if (!result.ok) {
+      return;
     }
+    const normalized = normalizeMemoryQueryArgs(result.value);
+    expect(normalized.mode).toBe("hybrid");
+    expect(normalized.limit).toBe(8);
   });
 
   it("defaults add enums and upsert threshold", () => {
@@ -54,13 +55,14 @@ describe("product ops schemas", () => {
       content: "remember this",
     });
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      const normalized = normalizeMemoryAddArgs(result.value);
-      expect(normalized.memory_type).toBe("convention");
-      expect(normalized.certainty).toBe("inferred");
-      expect(normalized.status).toBe("active");
-      expect(normalized.upsert_threshold).toBe(50);
+    if (!result.ok) {
+      return;
     }
+    const normalized = normalizeMemoryAddArgs(result.value);
+    expect(normalized.memory_type).toBe("convention");
+    expect(normalized.certainty).toBe("inferred");
+    expect(normalized.status).toBe("active");
+    expect(normalized.upsert_threshold).toBe(50);
   });
 
   it("requires explicit restore identity and concurrency count, and bounds history pagination", () => {
@@ -185,12 +187,13 @@ describe("product ops schemas", () => {
       allow_drop: true,
     });
     expect(add.ok).toBe(true);
-    if (add.ok) {
-      expect(normalizeMemoryAddArgs(add.value)).toMatchObject({
-        update_id: 7,
-        allow_drop: true,
-      });
+    if (!add.ok) {
+      return;
     }
+    expect(normalizeMemoryAddArgs(add.value)).toMatchObject({
+      update_id: 7,
+      allow_drop: true,
+    });
   });
 
   it("bounds the expected update count on update", () => {
@@ -210,14 +213,6 @@ describe("product ops schemas", () => {
   });
 
   it("normalizes list offsets and bounds explicit bulk ids", () => {
-    const list = decodeRequest(MemoryListArgsInputSchema, {
-      repository: "owner/name",
-      offset: 50,
-    });
-    expect(list.ok).toBe(true);
-    if (list.ok) {
-      expect(normalizeMemoryListArgs(list.value).offset).toBe(50);
-    }
     expect(
       decodeRequest(MemoryDeleteManyArgsSchema, {
         repository: "owner/name",
@@ -231,6 +226,15 @@ describe("product ops schemas", () => {
         superseded_by: 3,
       }).ok,
     ).toBe(true);
+    const list = decodeRequest(MemoryListArgsInputSchema, {
+      repository: "owner/name",
+      offset: 50,
+    });
+    expect(list.ok).toBe(true);
+    if (!list.ok) {
+      return;
+    }
+    expect(normalizeMemoryListArgs(list.value).offset).toBe(50);
   });
 
   it("round-trips product query success envelopes", () => {

@@ -63,16 +63,18 @@ describe("verifyArchiveChecksum", () => {
   };
 
   it("accepts a matching GitHub asset digest", async () => {
-    await Effect.runPromise(
-      verifyArchiveChecksum(
-        archive,
-        { tag_name: "v1", assets: [] },
-        {
-          ...asset,
-          digest: `sha256:${archiveSha}`,
-        },
+    await expect(
+      Effect.runPromise(
+        verifyArchiveChecksum(
+          archive,
+          { tag_name: "v1", assets: [] },
+          {
+            ...asset,
+            digest: `sha256:${archiveSha}`,
+          },
+        ),
       ),
-    );
+    ).resolves.toBeUndefined();
   });
   it("rejects a mismatching asset digest", async () => {
     const message = await expectUpgradeError(
@@ -101,21 +103,23 @@ describe("verifyArchiveChecksum", () => {
       ),
     );
     try {
-      await Effect.runPromise(
-        verifyArchiveChecksum(
-          archive,
-          {
-            tag_name: "v1",
-            assets: [
-              {
-                name: "checksums.txt",
-                browser_download_url: "https://example.com/checksums.txt",
-              },
-            ],
-          },
-          asset,
+      await expect(
+        Effect.runPromise(
+          verifyArchiveChecksum(
+            archive,
+            {
+              tag_name: "v1",
+              assets: [
+                {
+                  name: "checksums.txt",
+                  browser_download_url: "https://example.com/checksums.txt",
+                },
+              ],
+            },
+            asset,
+          ),
         ),
-      );
+      ).resolves.toBeUndefined();
     } finally {
       vi.unstubAllGlobals();
     }

@@ -659,6 +659,7 @@ describe("CLI integration", () => {
       expect([mode, isAscii(plain.stdout)]).toEqual([mode, false]);
       expect([mode, isAscii(ascii.stdout)]).toEqual([mode, true]);
       if (mode[0] !== "--brief") {
+        // oxlint-disable-next-line vitest/no-conditional-expect -- only the JSON modes decode; the loop shares its setup across output modes.
         expect(decodeCliOutput(ascii.stdout)).toEqual(
           decodeCliOutput(plain.stdout),
         );
