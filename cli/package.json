@@ -19,8 +19,8 @@
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "lint": "oxlint --type-aware --type-check",
-    "lint:fix": "oxlint --type-aware --type-check --fix",
+    "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
+    "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "effect-tsgo tsrs --noEmit"

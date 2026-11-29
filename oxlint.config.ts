@@ -166,6 +166,7 @@ const warnRules: DummyRuleMap = {
 };
 
 const pendingRules: DummyRuleMap = {
+  "typescript/no-misused-promises": "off", // 3, docs click handlers
   "typescript/no-unsafe-argument": "off", // 7, Array.isArray narrowing to any[] in cli
   "unicorn/prefer-at": "off", // 2; `.at()` is possibly undefined where docs index directly
 };

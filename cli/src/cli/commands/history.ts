@@ -89,7 +89,6 @@ export function handleHistoryCommand(commandCtx: CommandContext) {
   });
 }
 
-// oxlint-disable-next-line max-statements, complexity -- restore validates a conditional complete-row mutation
 export function handleRestoreCommand(commandCtx: CommandContext) {
   // oxlint-disable-next-line max-statements, complexity -- restore validates a conditional complete-row mutation
   return Effect.gen(function* () {
