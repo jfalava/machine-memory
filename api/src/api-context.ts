@@ -5,17 +5,20 @@ import {
   FTS_CANDIDATE_LIMIT,
   pathTagMapSelect,
   pathTagMappingsFromRows,
-  type JsonObject,
-  type ProductRequest,
-  type ProductResponse,
-  type ProductRoute,
+} from "@machine-memory/contract";
+import type {
+  JsonObject,
+  ProductRequest,
+  ProductResponse,
+  ProductRoute,
 } from "@machine-memory/contract";
 import type { RuntimeContext } from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { notFound } from "./http-failure";
-import { ftsSelect, rowByIdSelect, type ProductFilters } from "./product-api";
+import { ftsSelect, rowByIdSelect } from "./product-api";
+import type { ProductFilters } from "./product-api";
 import { toProductRow, toRankedRow } from "./product-logic";
 import { parseEmbedding } from "./vector-sync";
 

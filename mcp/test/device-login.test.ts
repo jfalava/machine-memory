@@ -209,7 +209,7 @@ beforeAll(async () => {
   });
   // SAFETY: Miniflare's D1 binding is the runtime D1Database; only its bundled
   // type declarations differ from @cloudflare/workers-types.
-  db = (await mf.getD1Database("OAUTH_DEVICES", "mcp")) as D1Database;
+  db = await mf.getD1Database("OAUTH_DEVICES", "mcp");
   const migration = await readFile(
     "../iac/oauth-migrations/0001_device_sessions.sql",
     "utf8",

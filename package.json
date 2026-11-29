@@ -32,7 +32,8 @@
         "oxlint": "1.95.0",
         "tsrs": "7.1.0-beta.tsrs5",
         "vitest": "5.1.0",
-        "wrangler": "4.162.0"
+        "wrangler": "4.162.0",
+        "@cloudflare/oxlint-config": "0.2.0"
       }
     }
   },
@@ -54,6 +55,7 @@
     "typecheck": "bun run --workspaces --if-present typecheck"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:build",
     "@effect/tsgo": "catalog:build",
     "@oxlint/plugins": "catalog:build",
     "oxfmt": "catalog:build",

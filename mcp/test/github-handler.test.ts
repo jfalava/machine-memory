@@ -2,7 +2,8 @@ import type {
   AuthRequest,
   OAuthHelpers,
 } from "@cloudflare/workers-oauth-provider";
-import { afterEach, describe, expect, type Mock, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import type { Mock } from "vitest";
 
 import { githubHandler } from "../src/auth/github-handler";
 import type { OAuthEnv } from "../src/auth/oauth-provider";

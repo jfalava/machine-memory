@@ -1,14 +1,10 @@
 import { Effect, Layer, Schema } from "effect";
 
-import {
-  allWithRetry,
-  ensureDb,
-  getWithRetry,
-  runWithRetry,
-  type DbAccessMode,
-} from "../db";
+import { allWithRetry, ensureDb, getWithRetry, runWithRetry } from "../db";
+import type { DbAccessMode } from "../db";
 import { MemoryDatabase } from "./database";
-import { databaseOperationError, type MemoryDatabaseError } from "./errors";
+import { databaseOperationError } from "./errors";
+import type { MemoryDatabaseError } from "./errors";
 
 function effectful<T>(
   operation: string,

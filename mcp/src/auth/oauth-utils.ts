@@ -64,11 +64,11 @@ export function isAllowedGithubUserId(
 
 export function sanitizeText(text: string): string {
   return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
 export function sanitizeUrl(url: string): string {
@@ -104,7 +104,7 @@ export function sanitizeUrl(url: string): string {
 const CSRF_COOKIE_NAME = "__Host-CSRF_TOKEN";
 const CONSENTED_STATE_COOKIE_NAME = "__Host-CONSENTED_STATE";
 const APPROVED_CLIENTS_COOKIE_NAME = "__Host-APPROVED_CLIENTS";
-const THIRTY_DAYS_IN_SECONDS = 2592000;
+const THIRTY_DAYS_IN_SECONDS = 2_592_000;
 const STATE_TTL_SECONDS = 600;
 
 function cookie(name: string, value: string, maxAge: number): string {
@@ -117,7 +117,7 @@ function readCookie(request: Request, name: string): string | null {
     .split(";")
     .map((c) => c.trim())
     .find((c) => c.startsWith(prefix));
-  return match === undefined ? null : match.substring(prefix.length);
+  return match === undefined ? null : match.slice(prefix.length);
 }
 
 function toHex(buffer: ArrayBuffer): string {

@@ -9,8 +9,8 @@ import {
   databaseConfig,
   loadStoredRemoteCredentials,
   validateDatabaseBackendFlags,
-  type DatabaseBackendFlags,
 } from "../../database-config";
+import type { DatabaseBackendFlags } from "../../database-config";
 import { CommandError } from "../../effect/errors";
 import {
   repositoryForCurrentDirectory,
@@ -18,10 +18,8 @@ import {
   repositoryPinPath,
 } from "../../repository";
 import type { CommandContext } from "../runtime/context";
-import {
-  writeMemoryBlock,
-  type AgentsMemoryBackend,
-} from "./agents-md-content";
+import { writeMemoryBlock } from "./agents-md-content";
+import type { AgentsMemoryBackend } from "./agents-md-content";
 import { remoteProvision, remoteSetup } from "./remote";
 
 export function handleInitCommand(commandCtx: CommandContext) {

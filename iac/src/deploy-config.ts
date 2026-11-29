@@ -1,12 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 
-import {
-  jsonObject,
-  jsonString,
-  type JsonObject,
-  type JsonValue,
-} from "@machine-memory/contract";
+import { jsonObject, jsonString } from "@machine-memory/contract";
+import type { JsonObject, JsonValue } from "@machine-memory/contract";
 import { Schema } from "effect";
 
 // Only the members this module reads. Intersecting with `typeof globalThis`
@@ -145,6 +141,7 @@ function parseDeployFile(raw: string, path: string): DeployFile {
   } catch (cause) {
     throw new Error(
       `Could not parse deploy config at ${path}: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
     );
   }
   const file = jsonObject(root);

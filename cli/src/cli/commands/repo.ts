@@ -5,7 +5,8 @@ import pc from "picocolors";
 import { currentWriter } from "../../attribution";
 import { hasFlag, usageError } from "../../cli-utils";
 import { commandError } from "../../effect/errors";
-import { jsonNumber, jsonObject, type JsonObject } from "../../json";
+import { jsonNumber, jsonObject } from "../../json";
+import type { JsonObject } from "../../json";
 import {
   parseRepositorySlug,
   readRepositoryPin,
@@ -20,7 +21,8 @@ import {
   outputSpecs,
   positionalArgs,
 } from "../runtime/command";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 import { stringValue } from "../shared";
 

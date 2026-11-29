@@ -204,7 +204,7 @@ async function fetchGithubUser(accessToken: string): Promise<GithubUser> {
       name: user.name ?? user.login,
       email: user.email ?? "",
     };
-  } catch (_error) {
+  } catch {
     throw new Error(
       `Failed to decode GitHub /user response: ${JSON.stringify(body).slice(0, 200)}`,
     );
@@ -485,7 +485,7 @@ function completeGrant(
         githubUserId: user.id,
         login: user.login,
         name: user.name,
-      } as GitHubAuthProps,
+      },
       request: oauthReqInfo,
       scope: oauthReqInfo.scope,
       userId: user.login,

@@ -1,17 +1,9 @@
-import {
-  decodeResponse,
-  ErrorBodySchema,
-  type JsonValue as ContractJsonValue,
-} from "@machine-memory/contract";
+import { decodeResponse, ErrorBodySchema } from "@machine-memory/contract";
+import type { JsonValue as ContractJsonValue } from "@machine-memory/contract";
 import { Effect } from "effect";
 
-import {
-  jsonObject,
-  jsonString,
-  parseJson,
-  type JsonObject,
-  type JsonValue,
-} from "../json";
+import { jsonObject, jsonString, parseJson } from "../json";
+import type { JsonObject, JsonValue } from "../json";
 import { MemoryDatabaseError } from "./errors";
 
 type RequestHeaders = {

@@ -9,9 +9,11 @@ import {
   productRoutePath,
   QuerySuccessSchema,
   StatusSuccessSchema,
-  type JsonObject,
-  type JsonValue,
-  type ProductRoute,
+} from "@machine-memory/contract";
+import type {
+  JsonObject,
+  JsonValue,
+  ProductRoute,
 } from "@machine-memory/contract";
 import { RuntimeContext } from "alchemy";
 import { Effect, Redacted, Schema } from "effect";
@@ -92,7 +94,7 @@ async function applyMigration(name: string) {
     new URL(`../../iac/migrations/${name}.sql`, import.meta.url),
     "utf8",
   );
-  await db.exec(sql.replace(/--[^\n]*/g, "").replace(/\n/g, " "));
+  await db.exec(sql.replaceAll(/--[^\n]*/g, "").replaceAll("\n", " "));
 }
 afterAll(async () => {
   await mf?.dispose();
@@ -150,7 +152,7 @@ async function send(path: string, body: JsonValue): Promise<Reply> {
     raw: unused(),
     // SAFETY: handlers only call the embedding model, whose output shape the
     // mock returns; the generic per-model signature cannot be mocked directly.
-    run: aiRun as Cloudflare.Workers.AIClient["run"],
+    run: aiRun,
     models: unused,
     model: () => {
       throw new Error("HTTP must not build language models");
@@ -1315,7 +1317,7 @@ test.each<Record<string, JsonValue>>([
 test("supersession rejects cross-repository/self/missing targets and repairs deletion", async () => {
   const id = await insert();
   const other = await insert("other", "other/repo");
-  for (const replacement of [id, other, 999999]) {
+  for (const replacement of [id, other, 999_999]) {
     expect(
       (
         await productError("deprecate", {
@@ -1565,7 +1567,7 @@ test("the model migration marks only writes queued and delivered since the queue
     new URL("../../iac/migrations/0009_vector_sync_model.sql", import.meta.url),
     "utf8",
   );
-  const backfill = sql.replace(/--[^\n]*/g, "").split(";")[1];
+  const backfill = sql.replaceAll(/--[^\n]*/g, "").split(";")[1];
   expect(backfill).toContain("UPDATE memory_vector_sync");
   await db.prepare(backfill!).run();
   expect((await job(delivered))?.delivered_model).toBe("@cf/baai/bge-m3");
@@ -1712,7 +1714,9 @@ test("a request wakes an idle coordinator but never shortens the pause after a d
 test("embedding parser rejects invalid dimensions and nonfinite values", () => {
   expect(parseEmbedding({ data: [values] })).toEqual(values);
   expect(() => parseEmbedding({ data: [[1]] })).toThrow();
-  expect(() => parseEmbedding({ data: [[...values.slice(1), NaN]] })).toThrow();
+  expect(() =>
+    parseEmbedding({ data: [[...values.slice(1), Number.NaN]] }),
+  ).toThrow();
 });
 
 test.each([

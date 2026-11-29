@@ -5,19 +5,17 @@ import {
   jsonString,
   sqliteDateToMs,
   unindexedIdsQuery,
-  type MemoryDoctorFinding,
 } from "@machine-memory/contract";
+import type { MemoryDoctorFinding } from "@machine-memory/contract";
 import { Effect, Schema } from "effect";
 
-import {
-  getFlagValue,
-  printJson,
-  usageError,
-  type CommandFlags,
-} from "../../cli-utils";
-import { jsonNumber, jsonObject, type JsonObject } from "../../json";
+import { getFlagValue, printJson, usageError } from "../../cli-utils";
+import type { CommandFlags } from "../../cli-utils";
+import { jsonNumber, jsonObject } from "../../json";
+import type { JsonObject } from "../../json";
 import { repositoryForCurrentDirectory } from "../../repository";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 import {
   parseIntegerFlag,

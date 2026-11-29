@@ -3,12 +3,10 @@ import { Command } from "effect/cli";
 import pc from "picocolors";
 
 import { VERSION } from "../../constants";
-import { jsonNumber, jsonString, type JsonObject } from "../../json";
-import {
-  upgrade,
-  type UpgradeProgress,
-  type UpgradeOptions,
-} from "../../upgrade";
+import { jsonNumber, jsonString } from "../../json";
+import type { JsonObject } from "../../json";
+import { upgrade } from "../../upgrade";
+import type { UpgradeProgress, UpgradeOptions } from "../../upgrade";
 import { commandHelpPayload } from "../help";
 import {
   booleanFlag,

@@ -16,7 +16,10 @@ describe("path tag map", () => {
 
   it("gives a path the tags of every matching prefix, longest prefix first", () => {
     expect(
-      suggestPathTags(mappings, ".\\src\\cli\\app.ts, docs/a.md,README.md"),
+      suggestPathTags(
+        mappings,
+        String.raw`.\src\cli\app.ts, docs/a.md,README.md`,
+      ),
     ).toEqual({
       tags: ["area:cli", "area:src", "area:docs"],
       matches: [
@@ -40,7 +43,7 @@ describe("path tag map", () => {
   });
 
   it("stores paths with forward slashes and tags in canonical form", () => {
-    expect(normalizeTagMapPath(" ./src\\cli ")).toBe("src/cli");
+    expect(normalizeTagMapPath(String.raw` ./src\cli `)).toBe("src/cli");
     expect(
       pathTagMappingsFromRows([
         { path_prefix: "src", tags: "Area:SRC, area:src,topic:code" },

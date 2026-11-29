@@ -128,7 +128,7 @@ export function replaceMemoryBlock(
 ): string {
   const managedContent = agentsMdContent(backend);
   if (content.search(BLOCK_PATTERN) >= 0) {
-    return content.replace(BLOCK_PATTERN, managedContent);
+    return content.replaceAll(BLOCK_PATTERN, managedContent);
   }
   return `${content.trimEnd()}${content.trim() ? "\n\n" : ""}${managedContent}\n`;
 }

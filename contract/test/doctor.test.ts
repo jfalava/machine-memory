@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { analyzeMemoryDoctor, type JsonObject } from "../src/index";
+import { analyzeMemoryDoctor } from "../src/index";
+import type { JsonObject } from "../src/index";
 
 const NOW = Date.parse("2026-11-15T00:00:00Z");
 

@@ -1,4 +1,5 @@
-import { Database, type SQLQueryBindings } from "bun:sqlite";
+import { Database } from "bun:sqlite";
+import type { SQLQueryBindings } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -219,7 +220,9 @@ function migrateSchema(database: Database) {
   } catch (err) {
     try {
       runWithRetry(database, "ROLLBACK");
-    } catch {}
+    } catch {
+      // A failed rollback must not hide the error that caused it.
+    }
     throw err;
   }
 }

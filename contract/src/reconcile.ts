@@ -44,7 +44,7 @@ export function changedText(previous: string, next: string): string {
   const normalize = (sentence: string) =>
     sentence
       .toLowerCase()
-      .replace(/\s+/g, " ")
+      .replaceAll(/\s+/g, " ")
       .replace(/[.!?;]+$/, "");
   const kept = new Set(sentences(next).map(normalize));
   return sentences(previous)

@@ -1,7 +1,5 @@
-import {
-  createOauthProvider,
-  type OAuthEnv,
-} from "../../src/auth/oauth-provider";
+import { createOauthProvider } from "../../src/auth/oauth-provider";
+import type { OAuthEnv } from "../../src/auth/oauth-provider";
 
 export default {
   async fetch(request, env, ctx) {

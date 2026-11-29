@@ -8,13 +8,17 @@ import {
   pathTagMapSelect,
   pathTagMapUpsert,
   suggestPathTags,
-  type PathTagMapping,
-  type PathTagSuggestion,
 } from "@machine-memory/contract";
-import { Effect, Schema, type FileSystem } from "effect";
+import type {
+  PathTagMapping,
+  PathTagSuggestion,
+} from "@machine-memory/contract";
+import { Effect, Schema } from "effect";
+import type { FileSystem } from "effect";
 
 import type { MemoryDatabaseApi } from "./effect/database";
-import { CommandError, type MemoryDatabaseError } from "./effect/errors";
+import { CommandError } from "./effect/errors";
+import type { MemoryDatabaseError } from "./effect/errors";
 import { toContractValue } from "./effect/remote-http";
 import { jsonObject, jsonStringArray, parseJson } from "./json";
 import { repositoryForCurrentDirectory } from "./repository";

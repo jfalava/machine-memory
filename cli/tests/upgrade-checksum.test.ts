@@ -155,7 +155,7 @@ describe("release platform selection", () => {
     const contents = new TextEncoder().encode("binary");
     const local = new Uint8Array(30 + name.length + contents.length);
     const localView = new DataView(local.buffer);
-    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint32(0, 0x04_03_4b_50, true);
     localView.setUint16(8, 0, true);
     localView.setUint32(18, contents.length, true);
     localView.setUint32(22, contents.length, true);
@@ -165,7 +165,7 @@ describe("release platform selection", () => {
 
     const central = new Uint8Array(46 + name.length);
     const centralView = new DataView(central.buffer);
-    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint32(0, 0x02_01_4b_50, true);
     centralView.setUint16(10, 0, true);
     centralView.setUint32(20, contents.length, true);
     centralView.setUint32(24, contents.length, true);
@@ -175,7 +175,7 @@ describe("release platform selection", () => {
 
     const end = new Uint8Array(22);
     const endView = new DataView(end.buffer);
-    endView.setUint32(0, 0x06054b50, true);
+    endView.setUint32(0, 0x06_05_4b_50, true);
     endView.setUint16(8, 1, true);
     endView.setUint16(10, 1, true);
     endView.setUint32(12, central.length, true);

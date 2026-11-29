@@ -1,10 +1,12 @@
 import {
   expiredStatusSql,
   SUGGEST_NEIGHBORHOOD_LIMIT,
-  type Certainty,
-  type EvidenceKind,
-  type MemoryStatus,
-  type MemoryType,
+} from "@machine-memory/contract";
+import type {
+  Certainty,
+  EvidenceKind,
+  MemoryStatus,
+  MemoryType,
 } from "@machine-memory/contract";
 
 export type ProductFilters = {
@@ -334,7 +336,9 @@ function finishUpdateSets(
   }
   sets.push("last_updated_by = ?");
   params.push(writerOf(fields.source_agent));
-  sets.push("updated_at = datetime('now')");
-  sets.push("update_count = COALESCE(update_count, 0) + 1");
+  sets.push(
+    "updated_at = datetime('now')",
+    "update_count = COALESCE(update_count, 0) + 1",
+  );
   return { sql: sets.join(", "), params };
 }

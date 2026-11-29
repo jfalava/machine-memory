@@ -17,10 +17,12 @@ import {
   MEMORY_STATUSES,
   MEMORY_TYPES,
   QUERY_OPERATIONS,
-  type Certainty,
-  type EvidenceKind,
-  type MemoryStatus,
-  type MemoryType,
+} from "../literals";
+import type {
+  Certainty,
+  EvidenceKind,
+  MemoryStatus,
+  MemoryType,
 } from "../literals";
 
 const SqlParamSchema = Schema.Union([

@@ -1,9 +1,5 @@
-import {
-  getFlagValue,
-  hasFlag,
-  usageError,
-  type CommandFlags,
-} from "./cli-utils";
+import { getFlagValue, hasFlag, usageError } from "./cli-utils";
+import type { CommandFlags } from "./cli-utils";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 

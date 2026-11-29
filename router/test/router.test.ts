@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import router, { type Env, type ServiceFetcher } from "../src/index";
+import router from "../src/index";
+import type { Env, ServiceFetcher } from "../src/index";
 
 interface RecordedRequest {
   pathname: string;

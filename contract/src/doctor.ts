@@ -1,11 +1,7 @@
 import { Schema } from "effect";
 
-import {
-  jsonNumber,
-  jsonString,
-  type JsonObject,
-  type JsonValue,
-} from "./json";
+import { jsonNumber, jsonString } from "./json";
+import type { JsonObject, JsonValue } from "./json";
 import type {
   MemoryDoctorFinding,
   MemoryDoctorResult,
@@ -408,8 +404,8 @@ function tagSegment(value: string, fallback: string): string {
   const cleaned = value
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-+|-+$/g, "");
   return cleaned || fallback;
 }
 

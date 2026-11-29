@@ -23,7 +23,8 @@ import {
   validateDatabaseBackendFlags,
 } from "@/database-config";
 import type { SqlQueryBinding } from "@/db";
-import { MemoryDatabase, type MemoryDatabaseApi } from "@/effect/database";
+import { MemoryDatabase } from "@/effect/database";
+import type { MemoryDatabaseApi } from "@/effect/database";
 import { MemoryDatabaseError } from "@/effect/errors";
 import { remoteLayer } from "@/effect/remote-database";
 
@@ -320,7 +321,7 @@ describe("Effect application boundaries", () => {
         if (where === undefined) {
           expect(sql).not.toContain("WHERE");
         } else {
-          expect(String(sql).replace(/\s+/g, " ")).toContain(where);
+          expect(String(sql).replaceAll(/\s+/g, " ")).toContain(where);
         }
         expect(sql).toContain("queued_at = unixepoch() * 1000");
         expect(bound).toEqual(params);

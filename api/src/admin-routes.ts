@@ -9,15 +9,18 @@ import {
   QueryRequestSchema,
   QuerySuccessSchema,
   StatusSuccessSchema,
-  type JsonObject,
-  type JsonValue,
-  type MigrationItem,
+} from "@machine-memory/contract";
+import type {
+  JsonObject,
+  JsonValue,
+  MigrationItem,
 } from "@machine-memory/contract";
 import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import pkg from "../package.json";
-import { fetchProductRow, type ApiContext } from "./api-context";
+import { fetchProductRow } from "./api-context";
+import type { ApiContext } from "./api-context";
 import { badRequest } from "./http-failure";
 
 /** POST /query */

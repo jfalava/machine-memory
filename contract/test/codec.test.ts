@@ -5,7 +5,6 @@ import {
   decodeRequest,
   decodeResponse,
   encodeResponse,
-  type ErrorBody,
   ErrorBodySchema,
   MigrationRequestInputSchema,
   MigrationSuccessSchema,
@@ -14,6 +13,7 @@ import {
   QueryRequestSchema,
   VectorizeSearchRequestInputSchema,
 } from "../src/index";
+import type { ErrorBody } from "../src/index";
 
 describe("codec", () => {
   it("classifies only safely actionable database query failures", () => {

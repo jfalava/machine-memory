@@ -2,7 +2,8 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
-import { sqliteTimestamp, type EvidenceKind } from "@machine-memory/contract";
+import { sqliteTimestamp } from "@machine-memory/contract";
+import type { EvidenceKind } from "@machine-memory/contract";
 import { Schema } from "effect";
 
 import {
@@ -17,13 +18,8 @@ import {
   stringValue,
 } from "./cli/shared";
 import { DB_PATH } from "./constants";
-import {
-  jsonNumber,
-  jsonObject,
-  jsonString,
-  storedStringArray,
-  type JsonValue,
-} from "./json";
+import { jsonNumber, jsonObject, jsonString, storedStringArray } from "./json";
+import type { JsonValue } from "./json";
 
 export type RemoteMigrationRow = {
   readonly source_id: number;

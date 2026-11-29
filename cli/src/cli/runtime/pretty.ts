@@ -1,14 +1,8 @@
 import pc from "picocolors";
 import { getBorderCharacters, table as formatTable } from "table";
 
-import {
-  jsonBoolean,
-  jsonNumber,
-  jsonObject,
-  jsonString,
-  type JsonObject,
-  type JsonValue,
-} from "../../json";
+import { jsonBoolean, jsonNumber, jsonObject, jsonString } from "../../json";
+import type { JsonObject, JsonValue } from "../../json";
 
 const ANSI_PATTERN = new RegExp(
   `${String.fromCharCode(27)}\\[[0-?]*[ -/]*[@-~]`,
@@ -23,7 +17,7 @@ function isObject(value: JsonValue | undefined): value is JsonObject {
 }
 
 function visibleLength(value: string): number {
-  return value.replace(ANSI_PATTERN, "").length;
+  return value.replaceAll(ANSI_PATTERN, "").length;
 }
 
 function padRight(value: string, width: number): string {
@@ -70,17 +64,20 @@ function compact(
       .join(", ");
     return result || "—";
   }
-  return truncate(compactScalar(value).replace(/\s+/g, " ").trim(), maxLength);
+  return truncate(
+    compactScalar(value).replaceAll(/\s+/g, " ").trim(),
+    maxLength,
+  );
 }
 
 function titleCase(value: string): string {
   return value
     .replaceAll("_", " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .replaceAll(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function wrapText(value: string, maxWidth: number): string[] {
-  const words = value.replace(/\s+/g, " ").trim().split(" ");
+  const words = value.replaceAll(/\s+/g, " ").trim().split(" ");
   if (words.length === 1 && words[0] === "") {
     return [];
   }
@@ -371,8 +368,9 @@ function renderDoctor(value: JsonObject): string[] {
     if (!Array.isArray(items) || items.length === 0) {
       continue;
     }
-    lines.push("", pc.dim(titleCase(kind)));
     lines.push(
+      "",
+      pc.dim(titleCase(kind)),
       ...renderTable(
         ["ID", "DETAIL", "SUGGESTED COMMAND"],
         items
@@ -412,8 +410,9 @@ function renderStats(value: JsonObject): string[] {
     if (!isObject(item)) {
       continue;
     }
-    lines.push("", pc.dim(titleCase(key)));
     lines.push(
+      "",
+      pc.dim(titleCase(key)),
       ...renderTable(
         ["VALUE", "COUNT"],
         Object.entries(item).map(([name, count]) => [name, compact(count)]),
@@ -464,8 +463,9 @@ function renderGenericObject(command: string, value: JsonObject): string[] {
     if (!Array.isArray(item) && !isObject(item)) {
       continue;
     }
-    lines.push("", pc.dim(titleCase(key)));
     lines.push(
+      "",
+      pc.dim(titleCase(key)),
       ...(Array.isArray(item)
         ? renderGenericObjectArray(item)
         : renderKeyValues(item)),
@@ -498,8 +498,10 @@ function renderHelpCommands(commands: JsonObject): string[] {
 function renderHelpOptions(globalOptions: JsonObject): string[] {
   const lines = [pc.dim("Global options")];
   for (const [option, description] of Object.entries(globalOptions)) {
-    lines.push("  --" + option);
-    lines.push(...renderHelpText("    ", compactScalar(description)));
+    lines.push(
+      "  --" + option,
+      ...renderHelpText("    ", compactScalar(description)),
+    );
   }
   return lines;
 }

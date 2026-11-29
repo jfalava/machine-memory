@@ -1,4 +1,5 @@
-import { jsonObject, jsonString, parseJson, type JsonObject } from "./json";
+import { jsonObject, jsonString, parseJson } from "./json";
+import type { JsonObject } from "./json";
 
 export type DatabaseConfig =
   | {
@@ -88,6 +89,7 @@ async function storedRemoteConfig(
     if (required) {
       throw new Error(
         `Remote backend requested, but stored credentials could not be read from the OS keychain. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN. ${String(cause)}`,
+        { cause },
       );
     }
     return undefined;
@@ -185,6 +187,7 @@ function parseRemoteCredentials(stored: string): RemoteCredentials {
   } catch (cause) {
     throw new Error(
       `Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' again to overwrite them. ${String(cause)}`,
+      { cause },
     );
   }
   const candidate = jsonObject(parsed);

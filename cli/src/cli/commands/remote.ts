@@ -8,9 +8,10 @@ import pc from "picocolors";
 import {
   deployConfigToEnv,
   loadDeployConfig,
-  type DeployConfig,
 } from "../../../../iac/src/deploy-config";
-import { type CommandFlags, getFlagValue } from "../../cli-utils";
+import type { DeployConfig } from "../../../../iac/src/deploy-config";
+import { getFlagValue } from "../../cli-utils";
+import type { CommandFlags } from "../../cli-utils";
 import {
   loadCurrentRemoteConfig,
   normalizeRemoteUrl,

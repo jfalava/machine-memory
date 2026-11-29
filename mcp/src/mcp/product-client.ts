@@ -2,12 +2,14 @@ import {
   decodeResponse,
   PRODUCT_OPERATIONS,
   productRoutePath,
-  type ProductRoute,
-  type ProductRequest,
-  type ProductResponse,
   ErrorBodySchema,
   SimpleErrorBodySchema,
-  type JsonValue,
+} from "@machine-memory/contract";
+import type {
+  ProductRoute,
+  ProductRequest,
+  ProductResponse,
+  JsonValue,
 } from "@machine-memory/contract";
 
 /** Minimal fetch surface over the API worker (service binding at runtime). */
@@ -101,5 +103,5 @@ export async function postProduct<R extends ProductRoute>(
   }
   // SAFETY: TypeScript loses the indexed route/response correlation when decoding the union.
   // The schema selected above belongs to this exact route.
-  return success as ProductResponse<R>;
+  return success;
 }

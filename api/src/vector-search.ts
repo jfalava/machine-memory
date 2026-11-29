@@ -6,15 +6,16 @@ import {
   VectorizeSearchRequestInputSchema,
   VectorizeSearchResultSchema,
   VectorizeSearchSuccessSchema,
-  type JsonValue,
 } from "@machine-memory/contract";
+import type { JsonValue } from "@machine-memory/contract";
 import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Schema from "effect/Schema";
 
 import type { ApiContext } from "./api-context";
 import { badRequest } from "./http-failure";
-import { vectorFilter, type ProductFilters } from "./product-api";
+import { vectorFilter } from "./product-api";
+import type { ProductFilters } from "./product-api";
 
 /** Embeds the query and searches the repository namespace in Vectorize. */
 export const searchVectors = (

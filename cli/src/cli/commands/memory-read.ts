@@ -12,20 +12,18 @@ import {
   fileIdentifiers,
   semanticCandidateCount,
   sqliteDateToMs,
-  type FileNeighborhood,
 } from "@machine-memory/contract";
+import type { FileNeighborhood } from "@machine-memory/contract";
 import { Effect } from "effect";
 
 import { appendWriterFilter, requestedWriter } from "../../attribution";
-import {
-  type CommandFlags,
-  getFlagValue,
-  hasFlag,
-  usageError,
-} from "../../cli-utils";
+import { getFlagValue, hasFlag, usageError } from "../../cli-utils";
+import type { CommandFlags } from "../../cli-utils";
 import type { MemoryDatabaseError } from "../../effect/database";
-import { jsonNumber, jsonObject, type JsonObject } from "../../json";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { jsonNumber, jsonObject } from "../../json";
+import type { JsonObject } from "../../json";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { hasMinimalOutput, printRead, readEnvelope } from "../runtime/output";
 import {
   HYBRID_FUSION,
@@ -49,8 +47,8 @@ import {
   sortByScoreThenRecency,
   stringValue,
   uniqueLowerPreserveOrder,
-  type SearchMatchQuery,
 } from "../shared";
+import type { SearchMatchQuery } from "../shared";
 
 const SWEEP_USAGE =
   'sweep (--files "src/a.ts,src/b.ts" | --files-json \'["src/a.ts","src/b.ts"]\') [--query <search_term>] [--tags <tag>] [--limit <n>] [--brief|--json-min|--quiet]';

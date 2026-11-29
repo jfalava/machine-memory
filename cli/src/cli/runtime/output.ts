@@ -1,6 +1,7 @@
 import { Flag, GlobalFlag } from "effect/cli";
 
-import { asciiSafe, type CommandFlags, printJson } from "../../cli-utils";
+import { asciiSafe, printJson } from "../../cli-utils";
+import type { CommandFlags } from "../../cli-utils";
 import type { CommonFilters } from "../../constants";
 import type { JsonObject, JsonValue } from "../../json";
 import { readRepositories } from "../../repository";
@@ -76,7 +77,7 @@ function formatBriefMemoryLine(row: JsonObject): string {
   const evidence = parseStoredEvidence(row.evidence);
   const gaps = parseStoredValidationGaps(row.validation_gaps).length;
   const support = `${evidence.length > 0 ? ` <evidence:${evidence.join("+")}>` : ""}${gaps > 0 ? ` <gaps:${gaps}>` : ""}`;
-  const content = stringValue(row.content).replace(/\s+/g, " ").trim();
+  const content = stringValue(row.content).replaceAll(/\s+/g, " ").trim();
   // A read across several repositories says which one each memory is in.
   const where =
     readRepositories().length > 1 ? ` ${stringValue(row.repository)}` : "";
@@ -90,7 +91,7 @@ export function contentSnippet(
   content: JsonValue | undefined,
   maxChars = SNIPPET_MAX_CHARS,
 ): string {
-  const flattened = stringValue(content).replace(/\s+/g, " ").trim();
+  const flattened = stringValue(content).replaceAll(/\s+/g, " ").trim();
   return flattened.length > maxChars
     ? `${flattened.slice(0, maxChars - 1)}…`
     : flattened;

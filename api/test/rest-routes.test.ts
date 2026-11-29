@@ -2,20 +2,16 @@ import {
   ErrorBodySchema,
   PRODUCT_ROUTES,
   productRoutePath,
-  type ProductRoute,
-  type JsonValue,
 } from "@machine-memory/contract";
+import type { ProductRoute, JsonValue } from "@machine-memory/contract";
 import { Effect, Predicate, Redacted } from "effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Schema from "effect/Schema";
 import { describe, expect, test, vi } from "vitest";
 
-import {
-  classifyRestFailure,
-  handleRestRequest,
-  type RestHandlers,
-} from "../src/rest-handlers";
+import { classifyRestFailure, handleRestRequest } from "../src/rest-handlers";
+import type { RestHandlers } from "../src/rest-handlers";
 
 class TestFailure extends Schema.TaggedError<TestFailure>()("TestFailure", {
   message: Schema.String,

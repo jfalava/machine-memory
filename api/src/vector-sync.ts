@@ -6,8 +6,8 @@ import {
   normalizeStoredMemoryRow,
   validateEmbeddingText,
   VECTOR_SYNC_NEVER,
-  type JsonValue,
 } from "@machine-memory/contract";
+import type { JsonValue } from "@machine-memory/contract";
 import { Schema } from "effect";
 
 // Each delivery is re-sent once, an hour later, to overwrite a mutation that

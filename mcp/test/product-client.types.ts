@@ -4,7 +4,8 @@ import type {
   MemoryStatsSuccess,
 } from "@machine-memory/contract";
 
-import { postProduct, type ApiFetcher } from "../src/mcp/product-client";
+import { postProduct } from "../src/mcp/product-client";
+import type { ApiFetcher } from "../src/mcp/product-client";
 
 // Checked by tsc, never executed. A route determines both its body and result.
 export function checkProductClientTypes(api: ApiFetcher): void {

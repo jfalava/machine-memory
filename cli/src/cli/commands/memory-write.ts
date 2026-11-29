@@ -19,40 +19,39 @@ import {
   sharedIdentifiers,
   upsertRefusal,
   UPSERT_DEFAULT_MIN_SCORE,
-  type AddIntentHints,
-  type DuplicateMatch,
-  type EmbeddingDocumentParts,
-  type EmbeddingSizeReport,
-  type EvidenceKind,
-  type PathTagMatch,
-  type PathTagSuggestion,
-  type ReplacementAssessment,
-  type UpsertDecision,
+} from "@machine-memory/contract";
+import type {
+  AddIntentHints,
+  DuplicateMatch,
+  EmbeddingDocumentParts,
+  EmbeddingSizeReport,
+  EvidenceKind,
+  PathTagMatch,
+  PathTagSuggestion,
+  ReplacementAssessment,
+  UpsertDecision,
 } from "@machine-memory/contract";
 import { Effect } from "effect";
 
 import { currentWriter } from "../../attribution";
 import { appendCandidate } from "../../candidates";
 import {
-  type CommandFlags,
   getFlagValue,
   hasFlag,
   printJson,
   usageError,
   warnOnStderr,
 } from "../../cli-utils";
+import type { CommandFlags } from "../../cli-utils";
 import type {
   MemoryDatabaseApi,
   MemoryDatabaseError,
 } from "../../effect/database";
-import { commandError, type CommandError } from "../../effect/errors";
+import { commandError } from "../../effect/errors";
+import type { CommandError } from "../../effect/errors";
 import { toContractValue } from "../../effect/remote-http";
-import {
-  jsonNumber,
-  jsonObject,
-  type JsonObject,
-  type JsonValue,
-} from "../../json";
+import { jsonNumber, jsonObject } from "../../json";
+import type { JsonObject, JsonValue } from "../../json";
 import { suggestTagsForPath } from "../../path-tags";
 import { repositoryForCurrentDirectory } from "../../repository";
 import {
@@ -68,7 +67,8 @@ import {
   DEPRECATE_USAGE,
   UPDATE_USAGE,
 } from "../features/memory/usage";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import {
   contentSnippet,
   minimalResultSummary,

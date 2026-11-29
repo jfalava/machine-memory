@@ -22,8 +22,8 @@ import { commandError } from "../../effect/errors";
 import {
   migrateRemoteLinks,
   migrateRemoteRows,
-  type RemoteMigrationBatchResult,
 } from "../../effect/remote-migration";
+import type { RemoteMigrationBatchResult } from "../../effect/remote-migration";
 import {
   readLocalMigrationRows,
   resolveMigrationSourcePath,

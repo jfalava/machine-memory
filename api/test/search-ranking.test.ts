@@ -5,8 +5,8 @@ import {
   scoreMemoryRows,
   scoredResultRow,
   strongerMatch,
-  type FtsRankedMemoryRow,
 } from "../src/product-logic";
+import type { FtsRankedMemoryRow } from "../src/product-logic";
 
 function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86_400_000)

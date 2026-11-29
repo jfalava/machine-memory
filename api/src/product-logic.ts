@@ -10,17 +10,19 @@ import {
   StoredMemoryRowSchema,
   MemorySummarySchema,
   normalizeStoredMemoryRow,
-  type MatchAssessment,
-  type MatchScope,
-  type MemoryRow,
-  type MemoryHistoryEntry,
-  type MemorySummary,
-  type ScoredMemoryRow,
-  type MemoryStatsResult,
   jsonNumber,
   jsonString,
-  type JsonObject,
   isoTimestamp,
+} from "@machine-memory/contract";
+import type {
+  MatchAssessment,
+  MatchScope,
+  MemoryRow,
+  MemoryHistoryEntry,
+  MemorySummary,
+  ScoredMemoryRow,
+  MemoryStatsResult,
+  JsonObject,
 } from "@machine-memory/contract";
 import { Schema } from "effect";
 
@@ -229,7 +231,7 @@ export function summarizeMemoryStats(
 }
 
 export function contentHead(text: string, maxChars = 120): string {
-  const flattened = text.replace(/\s+/g, " ").trim();
+  const flattened = text.replaceAll(/\s+/g, " ").trim();
   return flattened.length > maxChars
     ? `${flattened.slice(0, maxChars)}…`
     : flattened;

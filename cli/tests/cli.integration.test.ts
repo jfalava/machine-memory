@@ -15,11 +15,8 @@ import { MigrationRequestInputSchema } from "@machine-memory/contract";
 import { Schema } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  type CliOutput,
-  type CliRow,
-  decodeCliOutput,
-} from "./fixtures/cli-output";
+import { decodeCliOutput } from "./fixtures/cli-output";
+import type { CliOutput, CliRow } from "./fixtures/cli-output";
 
 type RunResult = {
   code: number;
@@ -2536,11 +2533,11 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("PRAGMA use
       expect(agentsMd).toContain("Every database command takes `--remote`.");
       expect(agentsMd).not.toContain("local instructions");
     } finally {
-      await new Promise<void>((resolveServer, rejectServer) =>
+      await new Promise<void>((resolveServer, rejectServer) => {
         server.close((error) =>
           error ? rejectServer(error) : resolveServer(),
-        ),
-      );
+        );
+      });
     }
   });
 

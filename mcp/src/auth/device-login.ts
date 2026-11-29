@@ -233,7 +233,7 @@ export async function beginDeviceActivation(
     throw error;
   }
   const userCode = formValue(form, "user_code")
-    .replace(/[\s-]/g, "")
+    .replaceAll(/[\s-]/g, "")
     .toUpperCase();
   if (!/^[0-9A-HJKMNP-TV-Z]{8}$/.test(userCode)) {
     return activatePage("That code is not valid.", 400);
