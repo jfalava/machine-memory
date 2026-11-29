@@ -20,7 +20,7 @@ import { appendWriterFilter, requestedWriter } from "../../attribution";
 import { getFlagValue, hasFlag, usageError } from "../../cli-utils";
 import type { CommandFlags } from "../../cli-utils";
 import type { MemoryDatabaseError } from "../../effect/database";
-import { jsonNumber, jsonObject } from "../../json";
+import { isJsonArray, jsonNumber, jsonObject } from "../../json";
 import type { JsonObject } from "../../json";
 import { requireDatabase } from "../runtime/context";
 import type { CommandContext } from "../runtime/context";
@@ -659,7 +659,7 @@ function mergeSweepRows(
   source: SweepSource,
 ): JsonObject {
   const currentSources: SweepSource[] = [];
-  if (Array.isArray(left.sources)) {
+  if (isJsonArray(left.sources)) {
     for (const item of left.sources) {
       if (item === "suggest" || item === "query" || item === "list") {
         currentSources.push(item);

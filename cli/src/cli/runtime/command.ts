@@ -5,7 +5,7 @@ import type { CommandFlags } from "../../cli-utils";
 import type { DatabaseBackendFlags } from "../../database-config";
 import type { DbAccessMode } from "../../db";
 import { MemoryDatabase, layer as databaseLayer } from "../../effect/database";
-import { jsonString } from "../../json";
+import { isJsonArray, jsonString } from "../../json";
 import type { JsonObject } from "../../json";
 import type { CommandContext } from "./context";
 import { parseOutputMode, prettyOutput } from "./output";
@@ -88,7 +88,7 @@ const databaseBackendSpecs: readonly FlagSpec[] = [
 ];
 
 function positionalsFromInput(input: CommandInput): string[] {
-  return Array.isArray(input.args)
+  return isJsonArray(input.args)
     ? input.args.flatMap((value) => {
         const parsed = jsonString(value);
         return parsed === undefined ? [] : [parsed];

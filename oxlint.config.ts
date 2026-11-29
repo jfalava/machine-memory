@@ -151,8 +151,6 @@ const policyRules: DummyRuleMap = {
   "array-callback-return": "off",
 };
 
-// @cloudflare/oxlint-config rules that fail today, with their finding counts.
-// Off until each is fixed or kept off with a reason (its migrate-oxlint-config skill).
 // Correctness rules that warn until their findings are fixed (counts in the lint output).
 const warnRules: DummyRuleMap = {
   "vitest/no-conditional-expect": "warn",
@@ -160,12 +158,6 @@ const warnRules: DummyRuleMap = {
   "vitest/valid-expect": "warn",
   "vitest/require-to-throw-message": "warn",
   "vitest/expect-expect": "warn",
-};
-
-const pendingRules: DummyRuleMap = {
-  "typescript/no-misused-promises": "off", // 3, docs click handlers
-  "typescript/no-unsafe-argument": "off", // 7, Array.isArray narrowing to any[] in cli
-  "unicorn/prefer-at": "off", // 2; `.at()` is possibly undefined where docs index directly
 };
 
 const rules: DummyRuleMap = {
@@ -178,7 +170,6 @@ const rules: DummyRuleMap = {
   ...builtinRules,
   ...antiSlopRules,
   ...policyRules,
-  ...pendingRules,
   ...warnRules,
 };
 

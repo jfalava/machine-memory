@@ -1,7 +1,13 @@
 import pc from "picocolors";
 import { getBorderCharacters, table as formatTable } from "table";
 
-import { jsonBoolean, jsonNumber, jsonObject, jsonString } from "../../json";
+import {
+  isJsonArray,
+  jsonBoolean,
+  jsonNumber,
+  jsonObject,
+  jsonString,
+} from "../../json";
 import type { JsonObject, JsonValue } from "../../json";
 
 const ANSI_PATTERN = new RegExp(
@@ -54,7 +60,7 @@ function compact(
   if (value === null || value === undefined) {
     return "—";
   }
-  if (Array.isArray(value)) {
+  if (isJsonArray(value)) {
     const result = value.map((item) => compact(item, maxLength)).join(", ");
     return result || "—";
   }
@@ -297,11 +303,11 @@ function renderMemoryDetail(row: JsonObject): string[] {
     lines.push(...scalarLines);
   }
   for (const [key, value] of Object.entries(present)) {
-    if (!Array.isArray(value) && !isObject(value)) {
+    if (!isJsonArray(value) && !isObject(value)) {
       continue;
     }
     lines.push("", pc.dim(titleCase(key)));
-    if (Array.isArray(value)) {
+    if (isJsonArray(value)) {
       lines.push(
         ...(value.length === 0
           ? [pc.dim("  None")]
@@ -422,7 +428,9 @@ function renderStats(value: JsonObject): string[] {
   return lines;
 }
 
-function isMemoryResultArray(value: JsonValue[]): value is JsonObject[] {
+function isMemoryResultArray(
+  value: readonly JsonValue[],
+): value is JsonObject[] {
   const rows = memoryRows(value);
   return (
     rows.length === value.length &&
@@ -430,7 +438,10 @@ function isMemoryResultArray(value: JsonValue[]): value is JsonObject[] {
   );
 }
 
-function renderGenericArray(command: string, value: JsonValue[]): string[] {
+function renderGenericArray(
+  command: string,
+  value: readonly JsonValue[],
+): string[] {
   if (isMemoryResultArray(value)) {
     return renderMemoryTable(value, `${titleCase(command)} results`);
   }
@@ -443,7 +454,7 @@ function renderGenericArray(command: string, value: JsonValue[]): string[] {
   ];
 }
 
-function renderGenericObjectArray(value: JsonValue[]): string[] {
+function renderGenericObjectArray(value: readonly JsonValue[]): string[] {
   const rows = memoryRows(value);
   if (rows.length === value.length && rows.length > 0) {
     const fields = Object.keys(rows[0] ?? {}).slice(0, 5);
@@ -460,13 +471,13 @@ function renderGenericObjectArray(value: JsonValue[]): string[] {
 function renderGenericObject(command: string, value: JsonObject): string[] {
   const lines = [pc.bold(titleCase(command)), "", ...renderKeyValues(value)];
   for (const [key, item] of Object.entries(value)) {
-    if (!Array.isArray(item) && !isObject(item)) {
+    if (!isJsonArray(item) && !isObject(item)) {
       continue;
     }
     lines.push(
       "",
       pc.dim(titleCase(key)),
-      ...(Array.isArray(item)
+      ...(isJsonArray(item)
         ? renderGenericObjectArray(item)
         : renderKeyValues(item)),
     );
@@ -475,7 +486,7 @@ function renderGenericObject(command: string, value: JsonObject): string[] {
 }
 
 function renderGeneric(command: string, value: JsonValue): string[] {
-  if (Array.isArray(value)) {
+  if (isJsonArray(value)) {
     return renderGenericArray(command, value);
   }
   if (isObject(value)) {

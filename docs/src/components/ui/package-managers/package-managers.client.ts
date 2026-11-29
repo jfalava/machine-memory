@@ -35,21 +35,25 @@ function initPackageManager(container: HTMLElement): () => void {
   container
     .querySelectorAll<HTMLButtonElement>("[data-nb-pm-copy]")
     .forEach((btn) => {
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.nbCommand ?? "");
+        } catch {
+          return;
+        }
+        btn.replaceChildren(cloneIcon(checkTpl));
+        if (handlerInfo.timer) {
+          window.clearTimeout(handlerInfo.timer);
+        }
+        handlerInfo.timer = window.setTimeout(() => {
+          btn.replaceChildren(cloneIcon(copyTpl));
+        }, 1500);
+      };
       const handlerInfo: CopyHandler = {
         btn,
-        handler: async () => {
-          try {
-            await navigator.clipboard.writeText(btn.dataset.nbCommand ?? "");
-          } catch {
-            return;
-          }
-          btn.replaceChildren(cloneIcon(checkTpl));
-          if (handlerInfo.timer) {
-            window.clearTimeout(handlerInfo.timer);
-          }
-          handlerInfo.timer = window.setTimeout(() => {
-            btn.replaceChildren(cloneIcon(copyTpl));
-          }, 1500);
+        // The listener ignores the returned promise, as it did when copy was the handler.
+        handler: () => {
+          void copy();
         },
       };
       btn.addEventListener("click", handlerInfo.handler);
