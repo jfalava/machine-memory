@@ -40,7 +40,7 @@
     "@astrojs/check": "0.9.12",
     "@tailwindcss/vite": "4.3.5",
     "@typescript-eslint/parser": "8.72.2",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.0",
     "eslint": "10.15.0",
     "eslint-plugin-astro": "3.2.1",
     "oxfmt": "catalog:build",
