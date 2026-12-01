@@ -1,10 +1,12 @@
 import { BunServices } from "@effect/platform-bun";
-import { Effect } from "effect";
+import { Cause, Effect, Exit, FileSystem } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { handleInitCommand } from "@/cli/human/init";
 import { remoteSetup } from "@/cli/human/remote";
 import type { CommandContext } from "@/cli/runtime/context";
 import * as databaseConfig from "@/database-config";
+import { CommandError } from "@/effect/errors";
 
 const localEnv = {
   MACHINE_MEMORY_DB_URL: undefined,
@@ -116,6 +118,51 @@ describe("remote setup with a locked keychain", () => {
     expect(stdout.mock.calls.flat().join("\n")).toContain("--url");
     expect(error.mock.calls.flat().join("\n")).not.toContain(
       "✗ remote setup failed",
+    );
+  });
+});
+
+describe("init with an unreadable keychain", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it("fails with the keychain error instead of an unexpected failure", async () => {
+    vi.stubEnv("MACHINE_MEMORY_DB_URL", "");
+    vi.spyOn(databaseConfig, "loadStoredRemoteCredentials").mockRejectedValue(
+      new Error("Secret service is locked"),
+    );
+
+    const exit = await Effect.runPromiseExit(
+      handleInitCommand({
+        flags: new Map([["--remote", true]]),
+        positionals: [],
+        command: "init",
+        outputMode: {
+          brief: false,
+          jsonMin: false,
+          pretty: false,
+          quiet: false,
+        },
+        database: undefined,
+        // Neither AGENTS.md nor a local database exists, so first-run setup runs.
+        fileSystem: FileSystem.makeNoop({
+          exists: () => Effect.succeed(false),
+        }),
+      }).pipe(Effect.provide(BunServices.layer)),
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+    const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;
+    expect(failure).toBeInstanceOf(CommandError);
+    expect(failure).toMatchObject({
+      command: "init",
+      message: "Could not read stored remote credentials from the OS keychain.",
+    });
+    expect(failure).toHaveProperty(
+      "hint",
+      expect.not.stringContaining("--url"),
     );
   });
 });

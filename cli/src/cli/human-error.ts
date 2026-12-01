@@ -32,6 +32,9 @@ export function storedRemoteCredentialsError(
     command,
     "Could not read stored remote credentials from the OS keychain.",
     cause,
-    "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN.",
+    // init takes no --url or --token; it reads the environment variables.
+    command === "init"
+      ? "Unlock the OS keychain, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN, then rerun init."
+      : "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN.",
   );
 }

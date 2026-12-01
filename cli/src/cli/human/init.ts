@@ -20,6 +20,7 @@ import {
 } from "../../repository";
 import { writeMemoryBlock } from "../commands/agents-md-content";
 import type { AgentsMemoryBackend } from "../commands/agents-md-content";
+import { storedRemoteCredentialsError } from "../human-error";
 import type { CommandContext } from "../runtime/context";
 import { remoteProvision, remoteSetup } from "./remote";
 import { writeLines } from "./ui";
@@ -145,9 +146,11 @@ function offerFirstRunSetup(
     if (configured.kind === "remote") {
       return;
     }
+    // An unreadable keychain or invalid stored JSON fails init with which of
+    // the two it is; offering setup would only fail again when it saves.
     const stored = yield* Effect.tryPromise({
       try: () => loadStoredRemoteCredentials(),
-      catch: () => undefined,
+      catch: (cause) => storedRemoteCredentialsError(cause, "init"),
     });
     if (stored) {
       return;
