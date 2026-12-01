@@ -1,7 +1,8 @@
 import { dirname, relative, resolve } from "node:path";
 
+import { PromptUnavailableError, select } from "@jfalava/ui/cli/prompt";
+import { Style } from "@jfalava/ui/cli/style";
 import { Effect } from "effect";
-import pc from "picocolors";
 
 import type { CommandFlags } from "../../cli-utils";
 import { DB_PATH } from "../../constants";
@@ -17,10 +18,11 @@ import {
   repositoryPinContent,
   repositoryPinPath,
 } from "../../repository";
+import { writeMemoryBlock } from "../commands/agents-md-content";
+import type { AgentsMemoryBackend } from "../commands/agents-md-content";
 import type { CommandContext } from "../runtime/context";
-import { writeMemoryBlock } from "./agents-md-content";
-import type { AgentsMemoryBackend } from "./agents-md-content";
 import { remoteProvision, remoteSetup } from "./remote";
+import { writeLines } from "./ui";
 
 export function handleInitCommand(commandCtx: CommandContext) {
   const agentsMdPath = resolve(process.cwd(), "AGENTS.md");
@@ -36,40 +38,33 @@ export function handleInitCommand(commandCtx: CommandContext) {
     }
     yield* writeMemoryBlock(commandCtx.fileSystem, agentsMdPath, backend);
     const pinned = yield* writeRepositoryPin(commandCtx.fileSystem);
-    yield* Effect.sync(() => {
-      const action = agentsExists ? "Updated" : "Created";
-      const displayPath = relative(process.cwd(), agentsMdPath) || "AGENTS.md";
-      console.info();
-      console.info(pc.green(pc.bold(`✓ ${action} ${displayPath}`)));
-      console.info(
-        `${pc.dim("Backend")}  ${pc.cyan(backend)}${
-          backend === "mcp"
-            ? pc.dim(" (MCP tools; no CLI backend flag)")
-            : pc.dim(` (--${backend} required on memory commands)`)
-        }`,
-      );
-      console.info(
-        pinned === undefined
-          ? `${pc.dim("Repo")}     ${pc.yellow("not pinned")}${pc.dim(": no origin remote. Run init again with --repo <slug>.")}`
-          : `${pc.dim("Repo")}     ${pc.cyan(pinned.slug)}${pc.dim(` (pinned in ${pinned.path}; commit it)`)}`,
-      );
-      if (backend === "mcp") {
-        console.info(
-          `${pc.dim("Next")}     connect an MCP client to your Worker ${pc.bold("/mcp")} endpoint, then ${pc.bold("list_repositories")}`,
-        );
-        console.info(
-          `${pc.dim("Script")}   ${pc.bold("curl -fsSL https://machine-memory.jfa.dev/init-mcp | bash")}`,
-        );
-        console.info(
-          `${pc.dim("Script")}   ${pc.bold("irm https://machine-memory.jfa.dev/init-mcp.ps1 | iex")} ${pc.dim("(Windows PowerShell)")}`,
-        );
-      } else {
-        console.info(
-          `${pc.dim("Next")}     ${pc.bold(`machine-memory list --${backend}`)}`,
-        );
-      }
-      console.info();
-    });
+    const ui = yield* Style;
+    const action = agentsExists ? "Updated" : "Created";
+    const displayPath = relative(process.cwd(), agentsMdPath) || "AGENTS.md";
+    const next =
+      backend === "mcp"
+        ? [
+            `${ui.muted("Next")}     connect an MCP client to your Worker ${ui.heading("/mcp")} endpoint, then ${ui.heading("list_repositories")}`,
+            `${ui.muted("Script")}   ${ui.heading("curl -fsSL https://machine-memory.jfa.dev/init-mcp | bash")}`,
+            `${ui.muted("Script")}   ${ui.heading("irm https://machine-memory.jfa.dev/init-mcp.ps1 | iex")} ${ui.muted("(Windows PowerShell)")}`,
+          ]
+        : [
+            `${ui.muted("Next")}     ${ui.heading(`machine-memory list --${backend}`)}`,
+          ];
+    yield* writeLines([
+      "",
+      ui.success(ui.heading(`${action} ${displayPath}`)),
+      `${ui.muted("Backend")}  ${ui.key(backend)}${
+        backend === "mcp"
+          ? ui.muted(" (MCP tools; no CLI backend flag)")
+          : ui.muted(` (--${backend} required on memory commands)`)
+      }`,
+      pinned === undefined
+        ? `${ui.muted("Repo")}     ${ui.hash("not pinned")}${ui.muted(": no origin remote. Run init again with --repo <slug>.")}`
+        : `${ui.muted("Repo")}     ${ui.key(pinned.slug)}${ui.muted(` (pinned in ${pinned.path}; commit it)`)}`,
+      ...next,
+      "",
+    ]);
   });
 }
 
@@ -136,7 +131,7 @@ function offerFirstRunSetup(
   commandCtx: CommandContext,
   agentsExists: boolean,
   backendFlags: DatabaseBackendFlags,
-): Effect.Effect<void, unknown> {
+) {
   return Effect.gen(function* () {
     if (
       agentsExists ||
@@ -158,27 +153,31 @@ function offerFirstRunSetup(
       return;
     }
 
-    const choice = yield* Effect.sync(() => {
-      const answer = globalThis.prompt(
-        "No remote memory is configured. Choose setup, create, or skip [setup]:",
-      );
-      // SAFETY: unrecognized answers hit the else branch below, which fails loudly.
-      return (answer?.trim().toLowerCase() || "setup") as
-        | "setup"
-        | "create"
-        | "skip";
-    });
+    const choice = yield* select("No remote memory is configured", [
+      { title: "Set up an existing Worker", value: "setup" as const },
+      { title: "Create a new remote database", value: "create" as const },
+      { title: "Skip for now", value: "skip" as const },
+    ]).pipe(
+      Effect.mapError((error) =>
+        error instanceof PromptUnavailableError
+          ? new CommandError({
+              message: "No remote memory is configured.",
+              command: "init",
+              cause: error,
+              hint: "Run machine-memory remote setup --url <worker-url> --token <worker-token> first, or rerun init from a terminal that can prompt.",
+            })
+          : new CommandError({
+              message: "First-run setup was cancelled.",
+              command: "init",
+              cause: error,
+              hint: "Rerun init, or run machine-memory remote setup first.",
+            }),
+      ),
+    );
     if (choice === "setup") {
       yield* remoteSetup(commandCtx);
     } else if (choice === "create") {
       yield* remoteProvision(commandCtx);
-    } else if (choice !== "skip") {
-      return yield* new CommandError({
-        message: "Choose setup, create, or skip during first-run setup.",
-        command: "init",
-        cause: undefined,
-        hint: "Answer setup, create, or skip.",
-      });
     }
   });
 }

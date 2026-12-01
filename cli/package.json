@@ -27,10 +27,9 @@
   },
   "dependencies": {
     "@effect/platform-bun": "catalog:effect",
+    "@jfalava/ui": "0.1.2",
     "@machine-memory/contract": "workspace:*",
-    "effect": "catalog:effect",
-    "picocolors": "1.1.1",
-    "table": "6.10.1"
+    "effect": "catalog:effect"
   },
   "devDependencies": {
     "bun-types": "catalog:types",

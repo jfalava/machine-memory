@@ -5,9 +5,13 @@ import { BunServices } from "@effect/platform-bun";
 import { Cause, Effect, Predicate, Schema } from "effect";
 import { CliError, CliOutput, Command } from "effect/cli";
 import * as Layer from "effect/Layer";
-import pc from "picocolors";
 
-import { printJson, setAsciiOutput, warnOnStderr } from "../cli-utils";
+import {
+  asciiOutput,
+  printJson,
+  setAsciiOutput,
+  warnOnStderr,
+} from "../cli-utils";
 import { VERSION } from "../constants";
 import { MemoryDatabaseError } from "../effect/database";
 import { CommandError } from "../effect/errors";
@@ -20,17 +24,14 @@ import { UpgradeError } from "../upgrade";
 import { staleMemoryBlockWarning } from "./commands/agents-md-content";
 import { builtinCommands, featureCommands } from "./commands/definitions";
 import { commandHelpPayload, helpPayload } from "./help";
-import {
-  commandErrorForRender,
-  humanCommandFailureOutput,
-} from "./human-error";
+import { loadHuman } from "./human-loader";
+import type { HumanSession } from "./human/session";
 import { protectDashedText } from "./runtime/command";
 import {
   printCommandOutput,
   prettyOutput,
   outputModeForPretty,
 } from "./runtime/output";
-import { renderPretty } from "./runtime/pretty";
 
 const rootCommand = Command.make("machine-memory", {}, () =>
   Effect.gen(function* () {
@@ -79,8 +80,6 @@ function jsonFormatter(formatHelpDoc: () => string): CliOutput.Formatter {
       }),
   };
 }
-
-const formatter = jsonFormatter(() => JSON.stringify(helpPayload()));
 
 type RepositoryFlags = {
   readonly args: string[];
@@ -154,115 +153,56 @@ function warnIfMemoryBlockIsStale(command: string | undefined): void {
   }
 }
 
-function prettyRequested(args: ReadonlyArray<string>): boolean {
-  return args.some((arg) => arg === "--pretty" || arg === "--pretty=true");
-}
+/** Effect's Flag.Boolean reads these as true. */
+const PRETTY_TRUE_VALUES = new Set(["true", "1", "y", "yes", "on"]);
 
-function removePrettyFlag(args: ReadonlyArray<string>): string[] {
-  return args.filter((arg) => arg !== "--pretty" && arg !== "--pretty=true");
-}
-
-function prettyErrorText(command: string, message: string): string {
-  return ["", pc.red(pc.bold(`✗ ${command} failed`)), `  ${message}`, ""].join(
-    "\n",
+function isPrettyFlag(arg: string): boolean {
+  return (
+    arg === "--pretty" ||
+    (arg.startsWith("--pretty=") &&
+      PRETTY_TRUE_VALUES.has(arg.slice("--pretty=".length).toLowerCase()))
   );
 }
 
-function humanUpgradeErrorLines(message: string): string[] {
-  return ["", pc.red(pc.bold("✗ Upgrade failed")), `  ${String(message)}`, ""];
+function prettyRequested(args: ReadonlyArray<string>): boolean {
+  return args.some(isPrettyFlag);
 }
 
-function humanCommandErrorText(error: CommandError): string {
-  return humanCommandFailureOutput(error).stderr.join("\n");
+function removePrettyFlag(args: ReadonlyArray<string>): string[] {
+  return args.filter(
+    (arg) => arg !== "--pretty" && !arg.startsWith("--pretty="),
+  );
 }
 
-function humanCommandHelp(command: string): string {
-  switch (command) {
-    case "upgrade":
-      return "Usage: machine-memory upgrade";
-    case "init":
-      return "Usage: machine-memory init (--local|--remote|--mcp)";
-    case "remote setup":
-      return "Usage: machine-memory remote setup [--url <worker-url>] [--token <worker-token>]";
-    case "remote provision":
-      return "Usage: machine-memory remote provision [--stack-name <name>] [--database-name <name>] [--api-name <name>]";
-    case "local export":
-      return "Usage: machine-memory local export [local-db-path] --remote";
-    default:
-      return JSON.stringify(helpPayload());
-  }
+/**
+ * Human commands run under remote, local, init and upgrade. Checked on argv
+ * rather than the parsed command path, so a human handler always runs with the
+ * terminal UI loaded; `remote status` is a machine command and stays out.
+ */
+function mayRunHumanCommand(args: ReadonlyArray<string>): boolean {
+  const first = removePrettyFlag(args).find((arg) => !arg.startsWith("-"));
+  return (
+    first === "init" ||
+    first === "upgrade" ||
+    first === "local" ||
+    (first === "remote" && !args.includes("status"))
+  );
 }
 
-function formatterFor(
-  command: string | undefined,
-  pretty: boolean,
-): CliOutput.Formatter {
-  if (!command || !HUMAN_COMMANDS.has(command)) {
-    // `<command> --help` describes that command only, not the whole catalog.
-    if (!pretty) {
-      return jsonFormatter(() => JSON.stringify(commandHelpPayload(command)));
-    }
-    return {
-      formatHelpDoc: () => renderPretty("help", commandHelpPayload(command)),
-      formatVersion: (_name, version) => `machine-memory v${version}`,
-      formatCliError: (error) =>
-        prettyErrorText(command ?? "machine-memory", error.message),
-      formatError: (error) =>
-        prettyErrorText(command ?? "machine-memory", error.message),
-      formatErrors: (errors) =>
-        prettyErrorText(
-          command ?? "machine-memory",
-          errors.map((error) => error.message).join("\n"),
-        ),
-    };
+/**
+ * The terminal UI is imported only for --pretty and human commands, so the
+ * JSON output agents read never loads or evaluates it.
+ */
+function loadHumanSession(
+  needed: boolean,
+): Effect.Effect<HumanSession | undefined> {
+  if (!needed) {
+    return Effect.undefined;
   }
-  return {
-    formatHelpDoc: () => humanCommandHelp(command),
-    formatVersion: formatter.formatVersion,
-    formatCliError: formatter.formatCliError,
-    formatError: formatter.formatError,
-    formatErrors: (errors) =>
-      command === "upgrade"
-        ? humanUpgradeErrorLines(
-            errors.map((error) => error.message).join("\n"),
-          ).join("\n")
-        : humanCommandErrorText(
-            new CommandError({
-              command,
-              message: errors.map((error) => error.message).join("\n"),
-              cause: undefined,
-            }),
-          ),
-  };
-}
-
-function renderHumanCommandError(error: CommandError): void {
-  const output = humanCommandFailureOutput(error);
-  for (const line of output.stderr) {
-    console.error(line);
-  }
-  for (const line of output.stdout) {
-    console.info(line);
-  }
-}
-
-function renderHumanUpgradeError(error: UpgradeError): void {
-  for (const line of humanUpgradeErrorLines(String(error.message))) {
-    console.error(line);
-  }
-}
-
-function renderHumanCommandFailure(command: string, error: Error): void {
-  if (command === "upgrade") {
-    renderHumanUpgradeError(
-      new UpgradeError({
-        error:
-          error instanceof Error ? error.message : "Unexpected CLI failure.",
-      }),
-    );
-    return;
-  }
-  renderHumanCommandError(commandErrorForRender(command, error));
+  return Effect.promise(loadHuman.session).pipe(
+    Effect.flatMap((loaded) => loaded.loadHumanSession(asciiOutput())),
+    Effect.orDie,
+  );
 }
 
 function isReindexSummaryFailure(
@@ -284,17 +224,26 @@ function renderMachineError(error: Error): void {
     });
     return;
   }
-  if (Schema.is(CommandError)(error)) {
-    if (HUMAN_COMMANDS.has(error.command)) {
-      renderHumanCommandError(error);
-      return;
-    }
-    printJson({ error: error.message });
-    return;
-  }
   printJson({
     error: error instanceof Error ? error.message : "Unexpected CLI failure.",
   });
+}
+
+/** The human command a failure belongs to, if any. */
+function humanFailureCommand(
+  error: Error,
+  command: string | undefined,
+): string | undefined {
+  if (error instanceof UpgradeError) {
+    return "upgrade";
+  }
+  if (command && HUMAN_COMMANDS.has(command)) {
+    return command;
+  }
+  if (Schema.is(CommandError)(error) && HUMAN_COMMANDS.has(error.command)) {
+    return error.command;
+  }
+  return undefined;
 }
 
 function unknownCommand(args: ReadonlyArray<string>): string | undefined {
@@ -319,6 +268,7 @@ function renderError(
   error: Error,
   command: string | undefined,
   pretty: boolean,
+  session: HumanSession | undefined,
 ): void {
   if (CliError.isCliError(error) && Predicate.isTagged(error, "ShowHelp")) {
     return;
@@ -326,24 +276,34 @@ function renderError(
   if (isReindexSummaryFailure(command, error)) {
     return;
   }
-  if (error instanceof UpgradeError) {
-    renderHumanUpgradeError(error);
+  const humanCommand = humanFailureCommand(error, command);
+  if (session && humanCommand) {
+    session.renderHumanFailure(humanCommand, error);
     return;
   }
-  if (command && HUMAN_COMMANDS.has(command)) {
-    renderHumanCommandFailure(command, error);
-    return;
-  }
-  if (pretty) {
-    console.error(
-      prettyErrorText(
-        command ?? "machine-memory",
-        error instanceof Error ? error.message : "Unexpected CLI failure.",
-      ),
+  if (session && pretty) {
+    session.renderPrettyFailure(
+      command,
+      error instanceof Error ? error.message : "Unexpected CLI failure.",
     );
     return;
   }
   renderMachineError(error);
+}
+
+function formatterFor(
+  command: string | undefined,
+  pretty: boolean,
+  session: HumanSession | undefined,
+): CliOutput.Formatter {
+  if (session && command && HUMAN_COMMANDS.has(command)) {
+    return session.humanFormatter(command);
+  }
+  if (session && pretty) {
+    return session.prettyFormatter(command);
+  }
+  // `<command> --help` describes that command only, not the whole catalog.
+  return jsonFormatter(() => JSON.stringify(commandHelpPayload(command)));
 }
 
 export function runCli(rawArgs: ReadonlyArray<string>) {
@@ -358,17 +318,27 @@ export function runCli(rawArgs: ReadonlyArray<string>) {
       process.exitCode = 1;
     });
   }
+  const pretty = prettyRequested(args);
+  return loadHumanSession(pretty || mayRunHumanCommand(args)).pipe(
+    Effect.flatMap((session) => runParsed(args, pretty, session)),
+  );
+}
+
+function runParsed(
+  args: string[],
+  pretty: boolean,
+  session: HumanSession | undefined,
+) {
   const command = unknownCommand(args);
   const commandPathName = commandPath(args);
-  const pretty = prettyRequested(args);
   const refusal = command
     ? `Unknown command: ${command}. Run 'machine-memory help' for usage.`
     : repositoryListError(commandPathName);
 
   if (refusal !== undefined) {
     return Effect.sync(() => {
-      if (pretty) {
-        console.error(prettyErrorText("machine-memory", refusal));
+      if (pretty && session) {
+        session.renderPrettyFailure("machine-memory", refusal);
       } else {
         printJson({ error: refusal });
       }
@@ -376,10 +346,10 @@ export function runCli(rawArgs: ReadonlyArray<string>) {
     });
   }
   warnIfMemoryBlockIsStale(commandPathName);
-  return Command.runWith(rootCommand, { version: VERSION })(args).pipe(
+  const program = Command.runWith(rootCommand, { version: VERSION })(args).pipe(
     Effect.provide(
       Layer.mergeAll(
-        CliOutput.layer(formatterFor(commandPathName, pretty)),
+        CliOutput.layer(formatterFor(commandPathName, pretty, session)),
         BunServices.layer,
       ),
     ),
@@ -390,7 +360,7 @@ export function runCli(rawArgs: ReadonlyArray<string>) {
         const error = Cause.squash(cause);
         const failure =
           error instanceof Error ? error : new Error("Unexpected CLI failure.");
-        renderError(failure, commandPathName, pretty);
+        renderError(failure, commandPathName, pretty, session);
         if (
           !(
             CliError.isCliError(error) &&
@@ -403,4 +373,12 @@ export function runCli(rawArgs: ReadonlyArray<string>) {
       }),
     ),
   );
+  if (session === undefined) {
+    return program;
+  }
+  const humanCommand =
+    commandPathName !== undefined && HUMAN_COMMANDS.has(commandPathName)
+      ? commandPathName
+      : undefined;
+  return session.run(program, humanCommand);
 }

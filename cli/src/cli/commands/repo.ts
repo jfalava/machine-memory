@@ -1,6 +1,5 @@
 import { Effect } from "effect";
 import { Command } from "effect/cli";
-import pc from "picocolors";
 
 import { currentWriter } from "../../attribution";
 import { hasFlag, usageError } from "../../cli-utils";
@@ -193,12 +192,10 @@ const repoMergeCommand = effectCommand(
 
 export const repoCommand = Command.make("repo", {}, () =>
   Effect.sync(() => {
-    console.info(`${pc.bold("Usage:")} machine-memory repo <list|merge>`);
+    console.info("Usage: machine-memory repo <list|merge>");
+    console.info("List:  machine-memory repo list (--local|--remote)");
     console.info(
-      `${pc.dim("List:")}  machine-memory repo list (--local|--remote)`,
-    );
-    console.info(
-      `${pc.dim("Merge:")} machine-memory repo merge <from> <into> [--dry-run] (--local|--remote)`,
+      "Merge: machine-memory repo merge <from> <into> [--dry-run] (--local|--remote)",
     );
   }),
 ).pipe(Command.withSubcommands([repoListCommand, repoMergeCommand]));

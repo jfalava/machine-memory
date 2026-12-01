@@ -1,17 +1,14 @@
 import { Effect } from "effect";
 import { Command } from "effect/cli";
-import pc from "picocolors";
 
 import { VERSION } from "../../constants";
-import { jsonNumber, jsonString } from "../../json";
-import type { JsonObject } from "../../json";
-import { upgrade } from "../../upgrade";
-import type { UpgradeProgress, UpgradeOptions } from "../../upgrade";
 import { commandHelpPayload } from "../help";
+import { loadHuman } from "../human-loader";
 import {
   booleanFlag,
   booleanSpec,
   effectCommand,
+  lazyHandler,
   outputConfig,
   outputSpecs,
   positionalArgs,
@@ -32,7 +29,6 @@ import { handleExportCommand } from "./export";
 import { handleGcCommand } from "./gc";
 import { handleGetCommand } from "./get";
 import { handleHistoryCommand, handleRestoreCommand } from "./history";
-import { handleInitCommand } from "./init";
 import { localCommand } from "./local";
 import { handleImportCommand, handleStatsCommand } from "./maintenance";
 import {
@@ -517,7 +513,7 @@ const initCommand = effectCommand(
   },
   [booleanSpec("local"), booleanSpec("remote"), booleanSpec("mcp")],
   undefined,
-  handleInitCommand,
+  lazyHandler(() => loadHuman.init().then((m) => m.handleInitCommand)),
 );
 
 export const featureCommands = [
@@ -552,57 +548,6 @@ export const featureCommands = [
   repoCommand,
 ] as const;
 
-function printUpgradeProgress(progress: UpgradeProgress): void {
-  switch (progress.phase) {
-    case "checking":
-      console.info(`  ${pc.cyan("…")} Checking for the latest release`);
-      return;
-    case "found":
-      if (progress.updateAvailable) {
-        console.info(
-          `  ${pc.green("✓")} Found ${pc.cyan(`v${progress.latestVersion}`)} ${pc.dim(`(current v${progress.currentVersion})`)}`,
-        );
-      } else {
-        console.info(
-          `  ${pc.green("✓")} Already on the latest version ${pc.cyan(`v${progress.currentVersion}`)}`,
-        );
-      }
-      return;
-    case "downloading":
-      console.info(
-        `  ${pc.cyan("…")} Downloading ${pc.dim(progress.assetName)}`,
-      );
-      return;
-    case "installing":
-      console.info(`  ${pc.cyan("…")} Installing the new version`);
-      return;
-  }
-}
-
-function printUpgradeResult(result: JsonObject): void {
-  if (result.message === "Already up to date") {
-    console.info();
-    console.info(pc.green(pc.bold("✓ machine-memory is up to date")));
-    console.info();
-    return;
-  }
-
-  console.info();
-  console.info(pc.green(pc.bold("✓ machine-memory upgraded successfully")));
-  console.info(
-    `  ${pc.dim("Version")}  ${pc.cyan(`v${jsonString(result.from) ?? jsonNumber(result.from)?.toString() ?? "?"}`)} ${pc.dim("→")} ${pc.green(`v${jsonString(result.to) ?? jsonNumber(result.to)?.toString() ?? "?"}`)}`,
-  );
-  console.info();
-}
-
-function startUpgradeOutput(): UpgradeOptions {
-  console.info();
-  console.info(pc.bold("machine-memory upgrade"));
-  console.info(`${pc.dim("Current")}  ${pc.cyan(`v${VERSION}`)}`);
-  console.info();
-  return { onProgress: printUpgradeProgress };
-}
-
 export function builtinCommands() {
   const helpCommand = Command.make(
     "help",
@@ -630,9 +575,8 @@ export function builtinCommands() {
     }),
   );
   const upgradeCommand = Command.make("upgrade", {}, () =>
-    Effect.sync(startUpgradeOutput).pipe(
-      Effect.flatMap((options) => upgrade(options)),
-      Effect.tap((result) => Effect.sync(() => printUpgradeResult(result))),
+    Effect.promise(loadHuman.upgrade).pipe(
+      Effect.flatMap((loaded) => loaded.handleUpgrade),
     ),
   );
   return [helpCommand, versionCommand, upgradeCommand] as const;

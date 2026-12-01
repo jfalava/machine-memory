@@ -3,6 +3,8 @@ import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { resolve } from "node:path";
 
+import { withProgress } from "@jfalava/ui/cli/progress";
+import { Style } from "@jfalava/ui/cli/style";
 import {
   decodeRequest,
   MAX_MIGRATION_LINKS,
@@ -11,7 +13,6 @@ import {
   normalizeMigrationRequest,
 } from "@machine-memory/contract";
 import { Effect } from "effect";
-import pc from "picocolors";
 
 import { getFlagValue } from "../../cli-utils";
 import {
@@ -29,8 +30,9 @@ import {
   resolveMigrationSourcePath,
 } from "../../remote-migration";
 import { repositoryForCurrentDirectory } from "../../repository";
+import { writeMemoryBlock } from "../commands/agents-md-content";
 import type { CommandContext } from "../runtime/context";
-import { writeMemoryBlock } from "./agents-md-content";
+import { writeLines } from "./ui";
 
 function migrationCommandError(
   message: string,
@@ -170,32 +172,47 @@ export function handleLocalExport(context: CommandContext) {
 
     const targetIds = new Map<number, number>();
     let summary = emptyBatchResult();
-    for (const batch of chunks(rows, MAX_MIGRATION_ROWS)) {
-      const result = yield* migrateRemoteRows(
-        remote.url,
-        remote.token,
-        repository,
-        source,
-        batch,
-      ).pipe(
-        Effect.mapError((cause) =>
-          migrationCommandError(
-            cause.message,
-            cause,
-            "Confirm the Worker URL and token with machine-memory remote setup.",
-          ),
+    const batches = chunks(rows, MAX_MIGRATION_ROWS);
+    yield* withProgress(
+      `Exporting ${rows.length} memories`,
+      batches.length,
+      (progress) =>
+        Effect.forEach(
+          batches,
+          (batch, index) =>
+            progress.track(
+              `Batch ${index + 1} of ${batches.length}`,
+              migrateRemoteRows(
+                remote.url,
+                remote.token,
+                repository,
+                source,
+                batch,
+              ).pipe(
+                Effect.mapBoth({
+                  onFailure: (cause) =>
+                    migrationCommandError(
+                      cause.message,
+                      cause,
+                      "Confirm the Worker URL and token with machine-memory remote setup.",
+                    ),
+                  onSuccess: (result) => {
+                    for (const item of result.items) {
+                      targetIds.set(item.source_id, item.target_id);
+                    }
+                    summary = {
+                      processed: summary.processed + result.processed,
+                      inserted: summary.inserted + result.inserted,
+                      duplicates: summary.duplicates + result.duplicates,
+                      items: [...summary.items, ...result.items],
+                    };
+                  },
+                }),
+              ),
+            ),
+          { discard: true },
         ),
-      );
-      for (const item of result.items) {
-        targetIds.set(item.source_id, item.target_id);
-      }
-      summary = {
-        processed: summary.processed + result.processed,
-        inserted: summary.inserted + result.inserted,
-        duplicates: summary.duplicates + result.duplicates,
-        items: [...summary.items, ...result.items],
-      };
-    }
+    );
 
     const links = rows.flatMap((row) => {
       if (row.superseded_by_source_id === null) {
@@ -231,26 +248,26 @@ export function handleLocalExport(context: CommandContext) {
 
     yield* updateAgentsMdForRemote(context);
 
-    yield* Effect.sync(() => {
-      console.info();
-      console.info(pc.green(pc.bold("✓ Local export completed")));
-      console.info(`${pc.dim("Source")}     ${sourcePath}`);
-      console.info(`${pc.dim("Source ID")}  ${source}`);
-      console.info(`${pc.dim("Repository")} ${repository}`);
-      console.info(`${pc.dim("Processed")}  ${summary.processed}`);
-      console.info(`${pc.dim("Inserted")}   ${summary.inserted}`);
-      console.info(
-        `${pc.dim("Skipped")}    ${summary.duplicates} previously imported source IDs`,
-      );
-      console.info(
-        `${pc.dim("Links")}      ${links.length} superseded_by links updated`,
-      );
-      console.info(`${pc.dim("Agents")}     AGENTS.md updated for --remote`);
-      console.info();
-      console.info(
-        `${pc.dim("Indexing")}   queued automatically; search visibility is asynchronous`,
-      );
-      console.info();
-    });
+    const ui = yield* Style;
+    const row = (label: string, value: string | number) =>
+      `${ui.muted(label.padEnd(10))} ${value}`;
+    yield* writeLines([
+      "",
+      ui.success(ui.heading("Local export completed")),
+      row("Source", sourcePath),
+      row("Source ID", source),
+      row("Repository", repository),
+      row("Processed", summary.processed),
+      row("Inserted", summary.inserted),
+      row("Skipped", `${summary.duplicates} previously imported source IDs`),
+      row("Links", `${links.length} superseded_by links updated`),
+      row("Agents", "AGENTS.md updated for --remote"),
+      "",
+      row(
+        "Indexing",
+        "queued automatically; search visibility is asynchronous",
+      ),
+      "",
+    ]);
   });
 }

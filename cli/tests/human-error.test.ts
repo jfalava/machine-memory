@@ -1,11 +1,14 @@
+import { makeUi } from "@jfalava/ui/cli/style";
 import { describe, expect, it } from "vitest";
 
 import {
   commandErrorForRender,
-  humanCommandFailureOutput,
   storedRemoteCredentialsError,
 } from "@/cli/human-error";
+import { humanCommandFailureOutput } from "@/cli/human/errors";
 import { CommandError } from "@/effect/errors";
+
+const ui = makeUi({ glyphs: "unicode" });
 
 describe("human command failure output", () => {
   it("keeps the heading on stderr and the hint on stdout", () => {
@@ -17,6 +20,7 @@ describe("human command failure output", () => {
         cause: undefined,
         hint: "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN.",
       }),
+      ui,
     );
 
     expect(output.stderr.join("\n")).toContain("✗ remote setup failed");
@@ -37,6 +41,7 @@ describe("human command failure output", () => {
         message: "Choose exactly one init target: --local, --remote, or --mcp.",
         cause: undefined,
       }),
+      ui,
     );
 
     expect(output.stdout).toEqual([]);

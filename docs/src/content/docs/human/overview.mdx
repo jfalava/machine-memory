@@ -22,3 +22,11 @@ For agent access **without** the CLI, see [MCP](/docs/mcp/overview) (OAuth, init
 | [`remote provision`](/human/remote/provision)      | Deploy a new Alchemy D1 stack and save its credentials. Also used for [Infrastructure](/infrastructure/overview). |
 | [`keychain access`](/human/remote/keychain-access) | Configure remote credentials for sandboxed environments.                                                          |
 | [`upgrade`](/human/upgrade)                        | Download and replace the installed CLI binary from the latest GitHub release.                                     |
+
+## Terminal output
+
+Human commands write their results to stdout and draw prompts and live progress on stderr. Prompts need a terminal: without one, a command fails with the flags to pass instead.
+
+On a terminal, human commands also report what they are doing, and when they wait for input, through the window title and the OSC 7501 program status that terminals such as Rex show on the tab. Set `MACHINE_MEMORY_PROGRAM_STATUS=0` to turn that off.
+
+Symbols and table borders use Unicode by default. Set `MACHINE_MEMORY_GLYPHS` to `nerd` (needs a Nerd Font), `unicode` or `ascii`; `--ascii` always selects ASCII.

@@ -10,7 +10,19 @@ import {
   parseStoredValidationGaps,
 } from "../features/memory/evidence";
 import { normalizeCertaintyValue, parseTags, stringValue } from "../shared";
-import { renderPretty } from "./pretty";
+
+export type PrettyRenderer = (command: string, data: JsonValue) => string;
+
+let prettyRenderer: PrettyRenderer | undefined;
+
+/**
+ * The --pretty renderer lives in cli/src/cli/human, which imports the terminal
+ * UI. app.ts loads it only when argv asks for --pretty, so JSON output never
+ * loads the UI.
+ */
+export function setPrettyRenderer(renderer: PrettyRenderer): void {
+  prettyRenderer = renderer;
+}
 
 export const prettyOutput = GlobalFlag.Setting("pretty")({
   flag: Flag.Boolean("pretty").pipe(
@@ -51,7 +63,10 @@ export function printCommandOutput(
   data: JsonValue,
 ) {
   if (prettyOutputEnabled(context.outputMode)) {
-    console.info(asciiSafe(renderPretty(context.command, data)));
+    if (prettyRenderer === undefined) {
+      throw new Error("The --pretty renderer was not loaded.");
+    }
+    console.info(asciiSafe(prettyRenderer(context.command, data)));
     return;
   }
   printJson(data);

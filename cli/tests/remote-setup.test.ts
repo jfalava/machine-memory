@@ -1,7 +1,8 @@
+import { BunServices } from "@effect/platform-bun";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { remoteSetup } from "@/cli/commands/remote";
+import { remoteSetup } from "@/cli/human/remote";
 import type { CommandContext } from "@/cli/runtime/context";
 import * as databaseConfig from "@/database-config";
 
@@ -78,7 +79,9 @@ describe("remote setup with a locked keychain", () => {
     const save = vi
       .spyOn(databaseConfig, "saveRemoteCredentials")
       .mockResolvedValue(undefined);
-    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
     const error = vi
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
@@ -100,7 +103,7 @@ describe("remote setup with a locked keychain", () => {
         database: undefined,
         // SAFETY: remoteSetup never reads context.fileSystem.
         fileSystem: {} as CommandContext["fileSystem"],
-      }),
+      }).pipe(Effect.provide(BunServices.layer)),
     );
 
     expect(save).toHaveBeenCalledWith({
@@ -110,7 +113,7 @@ describe("remote setup with a locked keychain", () => {
       databaseName: undefined,
       apiName: undefined,
     });
-    expect(info.mock.calls.flat().join("\n")).toContain("--url");
+    expect(stdout.mock.calls.flat().join("\n")).toContain("--url");
     expect(error.mock.calls.flat().join("\n")).not.toContain(
       "✗ remote setup failed",
     );

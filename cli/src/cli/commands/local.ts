@@ -1,16 +1,16 @@
 import { Effect } from "effect";
 import { Command } from "effect/cli";
-import pc from "picocolors";
 
+import { loadHuman } from "../human-loader";
 import {
   booleanFlag,
   booleanSpec,
   effectCommand,
+  lazyHandler,
   positionalArgs,
   stringFlag,
   stringSpec,
 } from "../runtime/command";
-import { handleLocalExport } from "./local-export";
 
 const localExportCommand = effectCommand(
   "export",
@@ -21,14 +21,14 @@ const localExportCommand = effectCommand(
   },
   [booleanSpec("remote"), stringSpec("source-id")],
   undefined,
-  handleLocalExport,
+  lazyHandler(() => loadHuman.localExport().then((m) => m.handleLocalExport)),
 );
 
 export const localCommand = Command.make("local", {}, () =>
   Effect.sync(() => {
-    console.info(`${pc.bold("Usage:")} machine-memory local <export>`);
+    console.info("Usage: machine-memory local <export>");
     console.info(
-      `${pc.dim("Export:")} machine-memory local export [local-db-path] --remote`,
+      "Export: machine-memory local export [local-db-path] --remote",
     );
   }),
 ).pipe(Command.withSubcommands([localExportCommand]));
