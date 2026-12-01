@@ -5,9 +5,8 @@ import {
   EVIDENCE_KINDS,
   VALIDATION_GAP_MAX_CHARS,
   VALIDATION_GAPS_MAX,
-  type Certainty,
-  type EvidenceKind,
 } from "./literals";
+import type { Certainty, EvidenceKind } from "./literals";
 
 export const EvidenceKindSchema = Schema.Literals(EVIDENCE_KINDS);
 

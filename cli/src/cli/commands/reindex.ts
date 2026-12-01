@@ -3,18 +3,20 @@ import {
   indexStatusFromRows,
   indexStatusQueries,
   UNINDEXED_SQL,
-  type IndexStatus,
 } from "@machine-memory/contract";
+import type { IndexStatus } from "@machine-memory/contract";
 import { Effect } from "effect";
 
 import { getFlagValue, hasFlag, usageError } from "../../cli-utils";
 import type { MemoryDatabaseApi } from "../../effect/database";
 import type { MemoryDatabaseError } from "../../effect/errors";
 import { toContractValue } from "../../effect/remote-http";
-import { jsonNumber, jsonObject, type JsonObject } from "../../json";
+import { jsonNumber, jsonObject } from "../../json";
+import type { JsonObject } from "../../json";
 import { repositoryForCurrentDirectory } from "../../repository";
 import { INDEX_USAGE, REINDEX_USAGE } from "../features/memory/usage";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 import { parseIdSpec } from "../shared";
 

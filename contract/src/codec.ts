@@ -24,8 +24,8 @@ export function decodeResponse<S extends Schema.ConstraintDecoder<unknown>>(
 ): S["Type"] | undefined {
   try {
     return Schema.decodeSync(schema)(body);
-  } catch (cause) {
-    const message = cause instanceof Error ? cause.message : String(cause);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
     console.error(
       `[machine-memory/contract] decode failed:${label}:${message}`,
     );
@@ -59,7 +59,7 @@ export function decodeRequest<S extends Schema.ConstraintDecoder<unknown>>(
   try {
     const value = Schema.decodeSync(schema)(body);
     return { ok: true, value };
-  } catch (cause) {
-    return { ok: false, error: schemaErrorMessage(cause) };
+  } catch (error) {
+    return { ok: false, error: schemaErrorMessage(error) };
   }
 }

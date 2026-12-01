@@ -4,7 +4,8 @@ import { Effect, Layer } from "effect";
 import type { SqlQueryBinding } from "../db";
 import type { JsonValue } from "../json";
 import { repositoryForCurrentDirectory } from "../repository";
-import { MemoryDatabase, type MemoryDatabaseApi } from "./database";
+import { MemoryDatabase } from "./database";
+import type { MemoryDatabaseApi } from "./database";
 import { MemoryDatabaseError } from "./errors";
 import { postJson, toContractValue } from "./remote-http";
 import { remoteVectorApi } from "./vectorize";
@@ -52,7 +53,7 @@ function query(
         throw new Error("Remote database returned an invalid response.");
       }
       // SAFETY: contract Json result re-enters the CLI as an opaque JSON value.
-      return success.result as JsonValue;
+      return success.result;
     },
   });
 }

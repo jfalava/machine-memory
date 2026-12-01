@@ -7,26 +7,22 @@ import {
   embeddingSizeReport,
   memoryContentError,
   sqliteDateToMs,
-  type EvidenceKind,
   sqliteTimestamp,
   nearDuplicate,
 } from "@machine-memory/contract";
+import type { EvidenceKind } from "@machine-memory/contract";
 import { Effect, Schema } from "effect";
 
 import { currentWriter } from "../../attribution";
 import { hasFlag, printJson, usageError } from "../../cli-utils";
-import {
-  CERTAINTY_LEVELS,
-  MEMORY_TYPES,
-  type Certainty,
-  type MemoryStatus,
-  type MemoryType,
-} from "../../constants";
+import { CERTAINTY_LEVELS, MEMORY_TYPES } from "../../constants";
+import type { Certainty, MemoryStatus, MemoryType } from "../../constants";
 import type {
   MemoryDatabaseApi,
   MemoryDatabaseError,
 } from "../../effect/database";
-import { commandError, type CommandError } from "../../effect/errors";
+import { commandError } from "../../effect/errors";
+import type { CommandError } from "../../effect/errors";
 import {
   jsonNumber,
   jsonObject,
@@ -35,15 +31,15 @@ import {
   isJsonArray,
   parseJson,
   storedStringArray,
-  type JsonObject,
-  type JsonValue,
 } from "../../json";
+import type { JsonObject, JsonValue } from "../../json";
 import { repositoryForCurrentDirectory } from "../../repository";
 import {
   parseStoredEvidence,
   parseStoredValidationGaps,
 } from "../features/memory/evidence";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { hasMinimalOutput, printCommandOutput } from "../runtime/output";
 import {
   assertWritableRepository,

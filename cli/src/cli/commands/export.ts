@@ -2,7 +2,8 @@ import { sqliteTimestamp } from "@machine-memory/contract";
 import { Effect } from "effect";
 
 import { appendWriterFilter, requestedWriter } from "../../attribution";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printRead, readEnvelope } from "../runtime/output";
 import {
   applySqlFilters,

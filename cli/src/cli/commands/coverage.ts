@@ -10,7 +10,8 @@ import { getFlagValue } from "../../cli-utils";
 import { jsonObject } from "../../json";
 import { loadPathTagMap } from "../../path-tags";
 import { repositoryForCurrentDirectory } from "../../repository";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 import { collectDirectoriesEffect, stringValue } from "../shared";
 

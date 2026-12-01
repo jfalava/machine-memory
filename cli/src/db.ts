@@ -1,4 +1,5 @@
-import { Database, type SQLQueryBindings } from "bun:sqlite";
+import { Database } from "bun:sqlite";
+import type { SQLQueryBindings } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -78,13 +79,13 @@ function withBusyRetry<T>(operation: () => T): T {
   for (;;) {
     try {
       return operation();
-    } catch (err) {
+    } catch (error) {
       if (
-        !(err instanceof Error) ||
-        !isBusyError(err) ||
+        !(error instanceof Error) ||
+        !isBusyError(error) ||
         attempts >= BUSY_RETRIES
       ) {
-        throw err;
+        throw error;
       }
       attempts += 1;
       const backoffMs = BUSY_BACKOFF_MS * 2 ** (attempts - 1);
@@ -216,11 +217,13 @@ function migrateSchema(database: Database) {
     }
     applyMigrationSql(database);
     runWithRetry(database, "COMMIT");
-  } catch (err) {
+  } catch (error) {
     try {
       runWithRetry(database, "ROLLBACK");
-    } catch {}
-    throw err;
+    } catch {
+      // A failed rollback must not hide the error that caused it.
+    }
+    throw error;
   }
 }
 

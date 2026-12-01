@@ -2,7 +2,8 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
-import { sqliteTimestamp, type EvidenceKind } from "@machine-memory/contract";
+import { sqliteTimestamp } from "@machine-memory/contract";
+import type { EvidenceKind } from "@machine-memory/contract";
 import { Schema } from "effect";
 
 import {
@@ -17,13 +18,8 @@ import {
   stringValue,
 } from "./cli/shared";
 import { DB_PATH } from "./constants";
-import {
-  jsonNumber,
-  jsonObject,
-  jsonString,
-  storedStringArray,
-  type JsonValue,
-} from "./json";
+import { jsonNumber, jsonObject, jsonString, storedStringArray } from "./json";
+import type { JsonValue } from "./json";
 
 export type RemoteMigrationRow = {
   readonly source_id: number;
@@ -219,8 +215,8 @@ export function readLocalMigrationRows(
   let database: Database;
   try {
     database = new Database(sourcePath, { readonly: true });
-  } catch (cause) {
-    throw sourceError(`Could not open local database: ${sourcePath}`, cause);
+  } catch (error) {
+    throw sourceError(`Could not open local database: ${sourcePath}`, error);
   }
 
   try {
@@ -234,17 +230,17 @@ export function readLocalMigrationRows(
     return readSourceRows(database, columns, repository).map((row, index) =>
       normalizeSourceRow(row, index),
     );
-  } catch (cause) {
-    if (cause instanceof Error && cause.message.startsWith("Source row")) {
-      throw cause;
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Source row")) {
+      throw error;
     }
     if (
-      cause instanceof Error &&
-      cause.message.startsWith("The local database")
+      error instanceof Error &&
+      error.message.startsWith("The local database")
     ) {
-      throw cause;
+      throw error;
     }
-    throw sourceError(`Could not read local database: ${sourcePath}`, cause);
+    throw sourceError(`Could not read local database: ${sourcePath}`, error);
   } finally {
     database.close();
   }

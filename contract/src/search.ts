@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
-import { MATCH_STRENGTHS, type MatchStrength } from "./literals";
+import { MATCH_STRENGTHS } from "./literals";
+import type { MatchStrength } from "./literals";
 
 export const MatchStrengthSchema = Schema.Literals(MATCH_STRENGTHS);
 
@@ -90,7 +91,7 @@ export function extractQueryIdentifiers(query: string): string[] {
   const identifiers: string[] = [];
   // `--local|--remote` lists alternatives; each one is its own identifier.
   for (const raw of query.split(/[\s,|]+/)) {
-    const token = raw.replace(IDENTIFIER_EDGE_PUNCTUATION, "");
+    const token = raw.replaceAll(IDENTIFIER_EDGE_PUNCTUATION, "");
     const lower = token.toLowerCase();
     if (isIdentifierToken(token) && !identifiers.includes(lower)) {
       identifiers.push(lower);

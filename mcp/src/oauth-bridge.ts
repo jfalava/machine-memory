@@ -1,10 +1,11 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { RuntimeContext } from "alchemy";
+import type { RuntimeContext } from "alchemy";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { createOauthProvider, type OAuthEnv } from "./auth/oauth-provider";
+import { createOauthProvider } from "./auth/oauth-provider";
+import type { OAuthEnv } from "./auth/oauth-provider";
 
 const INTERNAL_ERROR = "Internal server error.";
 
@@ -116,7 +117,7 @@ export function handleOAuthPath(
       provider.fetch(
         webRequest,
         oauthEnv,
-        // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- justified above: two workers-types views of one ExecutionContext, not a domain type narrowing.
+        // oxlint-disable-next-line quality/no-chained-type-assertions -- justified above: two workers-types views of one ExecutionContext, not a domain type narrowing.
         execCtx.raw as unknown as ExecutionContext,
       ),
     );

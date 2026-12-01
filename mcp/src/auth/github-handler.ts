@@ -141,7 +141,6 @@ type GithubTokenResponse = {
   errorDescription: string | null;
 };
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this decoder is the response I/O boundary.
 function decodeGithubTokenResponse(value: unknown): GithubTokenResponse {
   try {
     const decoded = Schema.decodeUnknownSync(GithubTokenResponseSchema)(value);
@@ -204,7 +203,7 @@ async function fetchGithubUser(accessToken: string): Promise<GithubUser> {
       name: user.name ?? user.login,
       email: user.email ?? "",
     };
-  } catch (_error) {
+  } catch {
     throw new Error(
       `Failed to decode GitHub /user response: ${JSON.stringify(body).slice(0, 200)}`,
     );
@@ -485,7 +484,7 @@ function completeGrant(
         githubUserId: user.id,
         login: user.login,
         name: user.name,
-      } as GitHubAuthProps,
+      },
       request: oauthReqInfo,
       scope: oauthReqInfo.scope,
       userId: user.login,

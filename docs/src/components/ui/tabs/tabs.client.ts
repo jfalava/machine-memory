@@ -51,7 +51,7 @@ function initTabContainer(container: HTMLElement): () => void {
       if (indicator) {
         tablist.insertBefore(btn, indicator);
       } else {
-        tablist.appendChild(btn);
+        tablist.append(btn);
       }
     });
   }

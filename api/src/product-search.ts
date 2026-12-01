@@ -17,18 +17,16 @@ import {
   reciprocalRankScore,
   semanticCandidateCount,
   sqliteDateToMs,
-  type JsonObject,
-  type MemoryQueryArgs,
-  type MemoryRow,
+} from "@machine-memory/contract";
+import type {
+  JsonObject,
+  MemoryQueryArgs,
+  MemoryRow,
 } from "@machine-memory/contract";
 import * as Effect from "effect/Effect";
 
-import {
-  fetchProductRow,
-  fetchSearchCandidates,
-  type ApiContext,
-  type ProductHandlers,
-} from "./api-context";
+import { fetchProductRow, fetchSearchCandidates } from "./api-context";
+import type { ApiContext, ProductHandlers } from "./api-context";
 import { badRequest } from "./http-failure";
 import { neighborhoodSelect } from "./product-api";
 import {
@@ -39,8 +37,8 @@ import {
   strongerMatch,
   toRankedRow,
   uniqueLowerPreserveOrder,
-  type MatchQuery,
 } from "./product-logic";
+import type { MatchQuery } from "./product-logic";
 import { searchVectors } from "./vector-search";
 
 type ScoredResult = ReturnType<typeof scoredResultRow>;

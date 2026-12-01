@@ -1,11 +1,13 @@
 import { Effect, FileSystem, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
+import type { Prompt } from "effect/cli";
 
 import type { CommandFlags } from "../../cli-utils";
 import type { DatabaseBackendFlags } from "../../database-config";
 import type { DbAccessMode } from "../../db";
 import { MemoryDatabase, layer as databaseLayer } from "../../effect/database";
-import { jsonString, type JsonObject } from "../../json";
+import { isJsonArray, jsonString } from "../../json";
+import type { JsonObject } from "../../json";
 import type { CommandContext } from "./context";
 import { parseOutputMode, prettyOutput } from "./output";
 
@@ -14,9 +16,21 @@ export type FlagSpec = {
   readonly kind: "boolean" | "string";
 };
 
+/** Human commands prompt, so a handler may need the terminal the CLI runs with. */
 export type CommandHandler = (
   context: CommandContext,
-) => Effect.Effect<void, unknown, never>;
+) => Effect.Effect<void, unknown, Prompt.Environment>;
+
+/**
+ * A handler imported on first use. Human command handlers live in
+ * cli/src/cli/human with the terminal UI, which machine commands never load.
+ */
+export function lazyHandler(
+  load: () => Promise<CommandHandler>,
+): CommandHandler {
+  return (context) =>
+    Effect.promise(load).pipe(Effect.flatMap((handler) => handler(context)));
+}
 
 type CommandInput = JsonObject;
 
@@ -87,7 +101,7 @@ const databaseBackendSpecs: readonly FlagSpec[] = [
 ];
 
 function positionalsFromInput(input: CommandInput): string[] {
-  return Array.isArray(input.args)
+  return isJsonArray(input.args)
     ? input.args.flatMap((value) => {
         const parsed = jsonString(value);
         return parsed === undefined ? [] : [parsed];
@@ -169,13 +183,14 @@ export function effectCommand<
         }),
       );
     });
-    // SAFETY: databaseLayer(mode) supplies MemoryDatabase, leaving FileSystem.FileSystem
-    // as the only remaining requirement; the error channel is deliberately unknown.
+    // SAFETY: databaseLayer(mode) supplies MemoryDatabase, leaving the prompt
+    // environment (FileSystem, Path, Terminal) as the only remaining requirement;
+    // the error channel is deliberately unknown.
     // @effect-diagnostics-next-line unsafeEffectTypeAssertion:off
     return (
       mode
         ? resources.pipe(Effect.provide(databaseLayer(mode, backendFlags)))
         : resources
-    ) as Effect.Effect<void, unknown, FileSystem.FileSystem>;
+    ) as Effect.Effect<void, unknown, Prompt.Environment>;
   });
 }

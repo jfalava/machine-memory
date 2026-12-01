@@ -8,6 +8,10 @@ export function setAsciiOutput(enabled: boolean): void {
   asciiOnly = enabled;
 }
 
+export function asciiOutput(): boolean {
+  return asciiOnly;
+}
+
 /**
  * With --ascii, every other character as a \uXXXX escape. JSON parsers read
  * the escapes back as the original text, so JSON output loses nothing.

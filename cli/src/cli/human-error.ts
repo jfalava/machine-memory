@@ -1,23 +1,6 @@
 import { Schema } from "effect";
-import pc from "picocolors";
 
 import { CommandError, commandError } from "../effect/errors";
-
-export function humanHintLine(hint: string): string {
-  return `  ${pc.dim("Hint")}  ${hint}`;
-}
-
-export function humanCommandFailureOutput(error: CommandError) {
-  return {
-    stderr: [
-      "",
-      pc.red(pc.bold(`✗ ${error.command} failed`)),
-      `  ${String(error.message)}`,
-      "",
-    ],
-    stdout: error.hint ? [humanHintLine(error.hint), ""] : [],
-  };
-}
 
 export function commandErrorForRender(
   command: string,
@@ -49,16 +32,9 @@ export function storedRemoteCredentialsError(
     command,
     "Could not read stored remote credentials from the OS keychain.",
     cause,
-    "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN.",
+    // init takes no --url or --token; it reads the environment variables.
+    command === "init"
+      ? "Unlock the OS keychain, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN, then rerun init."
+      : "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN.",
   );
-}
-
-export function storedRemoteCredentialsWarningLines(cause: unknown): string[] {
-  const error = storedRemoteCredentialsError(cause, "remote setup");
-  const lines = [`  ${pc.dim(error.message)}`];
-  if (error.hint) {
-    lines.push(humanHintLine(error.hint));
-  }
-  lines.push("");
-  return lines;
 }

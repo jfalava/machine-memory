@@ -6,8 +6,8 @@ import {
   UPSERT_MIN_SIMILARITY,
   VALIDATION_GAP_MAX_CHARS,
   VALIDATION_GAPS_MAX,
-  type MemoryType,
 } from "./literals";
+import type { MemoryType } from "./literals";
 import { compareMemoryFact, factTerms, jaccardSimilarity } from "./ranking";
 import { reviewsDependents } from "./reconcile";
 import { extractQueryIdentifiers } from "./search";

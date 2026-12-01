@@ -15,9 +15,11 @@ import {
   normalizeMemoryHistoryArgs,
   normalizeMemoryListArgs,
   normalizeMemorySizeArgs,
-  type CoverageMemory,
-  type JsonObject,
-  type MemoryGetResult,
+} from "@machine-memory/contract";
+import type {
+  CoverageMemory,
+  JsonObject,
+  MemoryGetResult,
 } from "@machine-memory/contract";
 import * as Effect from "effect/Effect";
 
@@ -25,9 +27,8 @@ import {
   fetchPathTagMap,
   fetchProductRow,
   memoryNotFound,
-  type ApiContext,
-  type ProductHandlers,
 } from "./api-context";
+import type { ApiContext, ProductHandlers } from "./api-context";
 import {
   historyCountSelect,
   historySelect,

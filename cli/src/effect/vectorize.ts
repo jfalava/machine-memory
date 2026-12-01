@@ -1,8 +1,8 @@
 import {
   decodeResponse,
   VectorizeSearchResultSchema,
-  type VectorizeSearchRequestInput,
 } from "@machine-memory/contract";
+import type { VectorizeSearchRequestInput } from "@machine-memory/contract";
 import type { Effect } from "effect";
 
 import type { JsonObject, JsonValue } from "../json";

@@ -57,7 +57,7 @@ export function jsonBoolean(value: JsonValue | undefined): boolean | undefined {
 export function jsonStringArray(
   value: JsonValue | undefined,
 ): string[] | undefined {
-  if (!Array.isArray(value)) {
+  if (!isJsonArray(value)) {
     return undefined;
   }
   const strings: string[] = [];

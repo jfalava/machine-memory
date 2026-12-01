@@ -57,13 +57,17 @@ function initPageActions(root: HTMLElement): () => void {
     }
   }
 
-  copyBtn.addEventListener("click", handleCopyPage);
+  // handleCopyPage catches its own errors; the listener ignores the promise either way.
+  const onCopyClick = () => {
+    void handleCopyPage();
+  };
+  copyBtn.addEventListener("click", onCopyClick);
 
   return () => {
     if (resetTimer) {
       window.clearTimeout(resetTimer);
     }
-    copyBtn.removeEventListener("click", handleCopyPage);
+    copyBtn.removeEventListener("click", onCopyClick);
   };
 }
 

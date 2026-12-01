@@ -32,8 +32,10 @@ const row = {
 
 describe("remote migration API", () => {
   it("posts rows to the dedicated migration endpoint and parses mappings", async () => {
-    const fetchMock = vi.fn(
-      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+    const fetchMock = vi.fn<
+      (...args: Parameters<typeof fetch>) => Promise<Response>
+    >(
+      async (_input, _init) =>
         new Response(
           JSON.stringify({
             ok: true,
@@ -82,8 +84,10 @@ describe("remote migration API", () => {
   });
 
   it("posts superseded_by link updates to the dedicated endpoint", async () => {
-    const fetchMock = vi.fn(
-      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+    const fetchMock = vi.fn<
+      (...args: Parameters<typeof fetch>) => Promise<Response>
+    >(
+      async (_input, _init) =>
         new Response(JSON.stringify({ ok: true, result: { updated: 1 } }), {
           status: 200,
           headers: { "content-type": "application/json" },

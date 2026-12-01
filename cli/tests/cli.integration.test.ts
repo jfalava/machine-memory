@@ -15,11 +15,8 @@ import { MigrationRequestInputSchema } from "@machine-memory/contract";
 import { Schema } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  type CliOutput,
-  type CliRow,
-  decodeCliOutput,
-} from "./fixtures/cli-output";
+import { decodeCliOutput } from "./fixtures/cli-output";
+import type { CliOutput, CliRow } from "./fixtures/cli-output";
 
 type RunResult = {
   code: number;
@@ -662,6 +659,7 @@ describe("CLI integration", () => {
       expect([mode, isAscii(plain.stdout)]).toEqual([mode, false]);
       expect([mode, isAscii(ascii.stdout)]).toEqual([mode, true]);
       if (mode[0] !== "--brief") {
+        // oxlint-disable-next-line vitest/no-conditional-expect -- only the JSON modes decode; the loop shares its setup across output modes.
         expect(decodeCliOutput(ascii.stdout)).toEqual(
           decodeCliOutput(plain.stdout),
         );
@@ -2536,11 +2534,11 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("PRAGMA use
       expect(agentsMd).toContain("Every database command takes `--remote`.");
       expect(agentsMd).not.toContain("local instructions");
     } finally {
-      await new Promise<void>((resolveServer, rejectServer) =>
+      await new Promise<void>((resolveServer, rejectServer) => {
         server.close((error) =>
           error ? rejectServer(error) : resolveServer(),
-        ),
-      );
+        );
+      });
     }
   });
 

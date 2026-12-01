@@ -5,7 +5,6 @@ import {
   bestFtsRank,
   expiredStatusSql,
   scoreCandidate,
-  type ScoreBreakdown,
   buildFtsQuery,
   canonicalTags,
   CLI_LIMIT_MAX,
@@ -16,7 +15,6 @@ import {
   reciprocalRankScore,
   RRF_K,
   sqliteDateToMs,
-  type FileNeighborhood,
   MATCH_STRENGTHS,
   matchStrengthRank,
   matchText,
@@ -29,36 +27,30 @@ import {
   reviewsDependents,
   selectReviewCandidates,
   SEARCH_LIMIT_DEFAULT,
-  type MatchAssessment,
-  type MatchScope,
-  type MatchStrength,
   isoTimestamp,
+} from "@machine-memory/contract";
+import type {
+  ScoreBreakdown,
+  FileNeighborhood,
+  MatchAssessment,
+  MatchScope,
+  MatchStrength,
 } from "@machine-memory/contract";
 import { Effect, Schema } from "effect";
 import type { FileSystem } from "effect/FileSystem";
 
-import {
-  type CommandFlags,
-  getFlagValue,
-  hasFlag,
-  usageError,
-  warnOnStderr,
-} from "../cli-utils";
-import {
-  CERTAINTY_LEVELS,
-  MEMORY_STATUSES,
-  MEMORY_TYPES,
-  type Certainty,
-  type CommonFilters,
-  type MemoryStatus,
-  type MemoryType,
+import { getFlagValue, hasFlag, usageError, warnOnStderr } from "../cli-utils";
+import type { CommandFlags } from "../cli-utils";
+import { CERTAINTY_LEVELS, MEMORY_STATUSES, MEMORY_TYPES } from "../constants";
+import type {
+  Certainty,
+  CommonFilters,
+  MemoryStatus,
+  MemoryType,
 } from "../constants";
 import type { MemoryDatabaseApi } from "../effect/database";
-import {
-  CommandError,
-  commandError,
-  MemoryDatabaseError,
-} from "../effect/errors";
+import type { MemoryDatabaseError } from "../effect/errors";
+import { CommandError, commandError } from "../effect/errors";
 import { toContractValue } from "../effect/remote-http";
 import {
   jsonNumber,
@@ -67,9 +59,8 @@ import {
   jsonStringArray,
   parseJson,
   storedStringArray,
-  type JsonObject,
-  type JsonValue,
 } from "../json";
+import type { JsonObject, JsonValue } from "../json";
 import {
   allowsNewRepository,
   readRepositories,
@@ -211,7 +202,7 @@ function parseRefsValue(raw: string): string[] {
       .filter(Boolean);
     if (fallback.length === 0) {
       usageError(
-        "Invalid --refs value. Provide a JSON array (e.g. '[\\\"https://...\\\"]') or comma-separated list.",
+        String.raw`Invalid --refs value. Provide a JSON array (e.g. '[\"https://...\"]') or comma-separated list.`,
       );
     }
     return fallback;
@@ -1104,13 +1095,11 @@ export function parseIdSpec(raw: string): number[] {
   if (values.length === 0) {
     usageError(`Invalid id: ${raw}`);
   }
-  const parsed = values.map((entry) => Number(entry));
+  const parsed = values.map(Number);
   if (parsed.some((id) => !Number.isInteger(id) || id <= 0)) {
     usageError(`Invalid id list: ${raw}`);
   }
-  return uniqueLowerPreserveOrder(parsed.map((id) => String(id))).map((id) =>
-    Number(id),
-  );
+  return uniqueLowerPreserveOrder(parsed.map(String)).map(Number);
 }
 
 export function queryNeighborhoodMatches(

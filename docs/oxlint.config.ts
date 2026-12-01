@@ -1,10 +1,9 @@
 import { defineConfig } from "oxlint";
 
-import { agentIgnores, antiSlopJsPlugins, base } from "../oxlint.config.ts";
+import { agentIgnores, base } from "../oxlint.config.ts";
 
 export default defineConfig({
   ...base,
-  jsPlugins: antiSlopJsPlugins(".."),
   ignorePatterns: [
     ...agentIgnores,
     "*.d.ts",
@@ -14,6 +13,10 @@ export default defineConfig({
     "**/*.astro",
     "*.mdx",
     "*.md",
+    // Astro's compiler owns these .astro-importing barrels; the type-aware linter cannot
+    // resolve their generated module declarations from a standalone TS run.
+    "src/components.ts",
+    "src/components/**/index.ts",
   ],
   env: { node: true, browser: true, es2022: true },
   globals: {

@@ -2,10 +2,13 @@ import type {
   OAuthHelpers,
   OAuthProvider,
 } from "@cloudflare/workers-oauth-provider";
+// Type-only, so it is erased; the runtime module loads through the dynamic import below.
+import type * as WorkersOAuthProvider from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 
 import { createMemoryServer } from "../mcp/tools";
-import { MCP_SCOPES, type McpBindings } from "../mcp/types";
+import { MCP_SCOPES } from "../mcp/types";
+import type { McpBindings } from "../mcp/types";
 import { githubHandler } from "./github-handler";
 import { AUTHORIZE_ENDPOINT, isAllowedGithubUserId } from "./oauth-utils";
 
@@ -35,9 +38,9 @@ export type OAuthEnv = McpBindings & {
  * never trips on the builtin specifier; the import rejects there and the
  * fallback `undefined` keeps the module graph loadable.
  */
-const providerModule: Promise<
-  typeof import("@cloudflare/workers-oauth-provider") | undefined
-> = import("@cloudflare/workers-oauth-provider").catch(() => undefined);
+const providerModule: Promise<typeof WorkersOAuthProvider | undefined> =
+  // oxlint-disable-next-line unicorn/prefer-top-level-await -- loading must not block the module graph; see above.
+  import("@cloudflare/workers-oauth-provider").catch(() => undefined);
 
 /**
  * Builds the OAuth 2.1 provider protecting the `/mcp` route.

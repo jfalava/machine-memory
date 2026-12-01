@@ -3,8 +3,8 @@ import { Context, Effect, Layer } from "effect";
 import {
   loadDatabaseConfig,
   validateDatabaseBackendFlags,
-  type DatabaseBackendFlags,
 } from "../database-config";
+import type { DatabaseBackendFlags } from "../database-config";
 import type { DbAccessMode, SqlQueryBinding } from "../db";
 import type { JsonValue } from "../json";
 import { databaseOperationError, MemoryDatabaseError } from "./errors";

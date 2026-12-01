@@ -1,18 +1,21 @@
 import {
   decodeRequest,
   encodeResponse,
-  type JsonValue,
-  type MemoryRow,
   PRODUCT_OPERATIONS,
   productRoutePath,
-  type ProductRoute,
+} from "@machine-memory/contract";
+import type {
+  JsonValue,
+  MemoryRow,
+  ProductRoute,
 } from "@machine-memory/contract";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import * as Schema from "effect/Schema";
 import { describe, expect, test } from "vitest";
 
-import { type ApiFetcher, postProduct } from "../src/mcp/product-client";
+import { postProduct } from "../src/mcp/product-client";
+import type { ApiFetcher } from "../src/mcp/product-client";
 import { createMemoryServer } from "../src/mcp/tools";
 
 type SeenCall = {

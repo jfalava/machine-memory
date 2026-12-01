@@ -1,4 +1,5 @@
-import { Hono, type Handler } from "hono";
+import { Hono } from "hono";
+import type { Handler } from "hono";
 
 /** Minimal service-binding fetch surface (avoids dual Request type friction). */
 export type ServiceFetcher = {

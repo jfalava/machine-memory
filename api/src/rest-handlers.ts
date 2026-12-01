@@ -1,9 +1,8 @@
 import {
   databaseFailureGuidance,
   normalizeProductRoute,
-  type JsonValue,
-  type ProductRoute,
 } from "@machine-memory/contract";
+import type { JsonValue, ProductRoute } from "@machine-memory/contract";
 import type { RuntimeContext } from "alchemy";
 import * as Effect from "effect/Effect";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";

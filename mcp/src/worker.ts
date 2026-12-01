@@ -37,7 +37,7 @@ export default Cloudflare.Worker<{ API: Cloudflare.Worker }>()(
       // effects, deduped by ID — plans show a single [machine-memory-api]).
       // The double assertion bridges Effect's invariant success type, which
       // cannot express factory-yields-ResourceLike vs env-wants-Resource.
-      // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- justified above: alchemy worker-resource reference, not a domain type narrowing.
+      // oxlint-disable-next-line quality/no-chained-type-assertions -- justified above: alchemy worker-resource reference, not a domain type narrowing.
       API: ApiWorker as unknown as Cloudflare.Worker,
     },
   },

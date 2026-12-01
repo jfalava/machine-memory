@@ -1,8 +1,8 @@
-import {
-  PRODUCT_OPERATIONS,
-  type ProductRequest,
-  type ProductResponse,
-  type ProductRoute,
+import { PRODUCT_OPERATIONS } from "@machine-memory/contract";
+import type {
+  ProductRequest,
+  ProductResponse,
+  ProductRoute,
 } from "@machine-memory/contract";
 import { McpServer } from "@modelcontextprotocol/server";
 
@@ -13,12 +13,12 @@ import {
 } from "./product-client";
 import { mcpInputSchema } from "./schema-bridge";
 import { errorResult, textMessage, textResult } from "./text";
-import {
-  MCP_SCOPES,
-  type ErrorToolResult,
-  type McpBindings,
-  type McpScope,
-  type TextToolResult,
+import { MCP_SCOPES } from "./types";
+import type {
+  ErrorToolResult,
+  McpBindings,
+  McpScope,
+  TextToolResult,
 } from "./types";
 
 /** Same version as the monorepo CLI / package.json (not a separate MCP protocol number). */
@@ -126,8 +126,8 @@ export function createMemoryServer(
         try {
           const success = await postProduct(route, prepare(args));
           return textResult([success.result]);
-        } catch (cause) {
-          return onError(cause);
+        } catch (error) {
+          return onError(error);
         }
       },
     );
@@ -249,8 +249,8 @@ export function createMemoryServer(
         return size.within_budget
           ? textResult([{ size }])
           : { ...textResult([{ size }]), isError: true as const };
-      } catch (cause) {
-        return errorResult(cause);
+      } catch (error) {
+        return errorResult(error);
       }
     },
   );

@@ -2,7 +2,8 @@ import { compareMemoryFact } from "@machine-memory/contract";
 import { Effect } from "effect";
 
 import { usageError } from "../../cli-utils";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 import { getMemoryById, stringValue } from "../shared";
 

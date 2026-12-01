@@ -3,10 +3,12 @@ import { realpath, stat } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import { inflateRawSync } from "node:zlib";
 
-import { Effect, FileSystem, Match, PlatformError } from "effect";
+import type { PlatformError } from "effect";
+import { Effect, FileSystem, Match } from "effect";
 
 import { REPO, VERSION } from "./constants";
-import { jsonString, type JsonObject } from "./json";
+import { jsonString } from "./json";
+import type { JsonObject } from "./json";
 
 type ReleaseAsset = {
   name: string;
@@ -42,7 +44,7 @@ export type UpgradeOptions = {
   onProgress?: (progress: UpgradeProgress) => void;
 };
 
-const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
 function apiBase(): string {
   return (
@@ -179,14 +181,14 @@ function fetchWithTimeout(
 
     try {
       return await fetch(url, { ...init, signal: controller.signal });
-    } catch (cause) {
+    } catch (error) {
       if (controller.signal.aborted) {
         throw new UpgradeError({
           error: `${requestLabel}: request timed out after ${timeoutMs}ms`,
         });
       }
       throw new UpgradeError({
-        error: `${requestLabel}: ${errorMessage(cause)}`,
+        error: `${requestLabel}: ${errorMessage(error)}`,
       });
     } finally {
       clearTimeout(timer);
@@ -376,9 +378,9 @@ function uint32(view: DataView, offset: number): number {
 }
 
 function findZipDirectory(archive: Uint8Array, view: DataView): ZipDirectory {
-  const endOfCentralDirectorySignature = 0x06054b50;
+  const endOfCentralDirectorySignature = 0x06_05_4b_50;
   const minimumEndRecordSize = 22;
-  const maximumCommentSize = 0xffff;
+  const maximumCommentSize = 0xff_ff;
   const searchStart = Math.max(
     0,
     archive.length - minimumEndRecordSize - maximumCommentSize,
@@ -418,7 +420,7 @@ function readZipEntry(
   view: DataView,
   offset: number,
 ): ZipEntry {
-  if (uint32(view, offset) !== 0x02014b50) {
+  if (uint32(view, offset) !== 0x02_01_4b_50) {
     throw new Error("Downloaded release has an invalid ZIP entry.");
   }
 
@@ -448,7 +450,7 @@ function extractZipEntry(
   view: DataView,
   entry: ZipEntry,
 ): Uint8Array {
-  if (uint32(view, entry.localFileOffset) !== 0x04034b50) {
+  if (uint32(view, entry.localFileOffset) !== 0x04_03_4b_50) {
     throw new Error("Downloaded release has an invalid executable entry.");
   }
   const localFileNameLength = uint16(view, entry.localFileOffset + 26);
@@ -614,7 +616,7 @@ function replaceBinary(
     });
 
     yield* replace.pipe(
-      Effect.catch((cause) =>
+      Effect.catch((error) =>
         Effect.gen(function* () {
           if (yield* fileSystem.exists(backupPath)) {
             yield* fileSystem.rename(backupPath, targetPath);
@@ -628,13 +630,13 @@ function replaceBinary(
           Effect.mapError(
             (cleanupCause) =>
               new UpgradeError({
-                error: `Upgrade failed: ${errorMessage(cause)}; cleanup failed: ${errorMessage(cleanupCause)}`,
+                error: `Upgrade failed: ${errorMessage(error)}; cleanup failed: ${errorMessage(cleanupCause)}`,
               }),
           ),
           Effect.andThen(
             Effect.fail(
               new UpgradeError({
-                error: `Upgrade failed: ${errorMessage(cause)}`,
+                error: `Upgrade failed: ${errorMessage(error)}`,
               }),
             ),
           ),

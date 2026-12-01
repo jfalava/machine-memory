@@ -3,9 +3,11 @@ import {
   decodeRequest,
   encodeResponse,
   PRODUCT_OPERATIONS,
-  type JsonValue,
-  type ProductResponse,
-  type ProductRoute,
+} from "@machine-memory/contract";
+import type {
+  JsonValue,
+  ProductResponse,
+  ProductRoute,
 } from "@machine-memory/contract";
 import type { RuntimeContext } from "alchemy";
 import * as Effect from "effect/Effect";
@@ -24,12 +26,14 @@ import {
   handleQuery,
   handleStatus,
 } from "./admin-routes";
-import { createApiContext, type ProductHandlers } from "./api-context";
+import { createApiContext } from "./api-context";
+import type { ProductHandlers } from "./api-context";
 import { badRequest, recoverHttpFailure } from "./http-failure";
 import { productReadHandlers } from "./product-reads";
 import { productSearchHandlers } from "./product-search";
 import { productWriteHandlers } from "./product-writes";
-import { handleRestRequest, type RestHandlers } from "./rest-handlers";
+import { handleRestRequest } from "./rest-handlers";
+import type { RestHandlers } from "./rest-handlers";
 import { VectorCoordinator } from "./vector-coordinator";
 import { handleVectorizeSearch } from "./vector-search";
 
@@ -105,6 +109,7 @@ export const createApiHandlers = ({
     return restHandlers;
   });
 
+// oxlint-disable-next-line typescript/no-empty-object-type -- this Worker declares no bindings, which alchemy types as `{}`.
 export default Cloudflare.Worker<{}>()(
   "machine-memory-api",
   { main: import.meta.url, name: apiName, workersDev: false },

@@ -4,12 +4,8 @@ import { sqliteTimestamp } from "@machine-memory/contract";
 import { Effect } from "effect";
 
 import { appendWriterFilter, requestedWriter } from "../../attribution";
-import {
-  type CommandFlags,
-  getFlagValue,
-  hasFlag,
-  printJson,
-} from "../../cli-utils";
+import { getFlagValue, hasFlag, printJson } from "../../cli-utils";
+import type { CommandFlags } from "../../cli-utils";
 import type { JsonObject } from "../../json";
 import {
   repositoryForCurrentDirectory,
@@ -19,7 +15,8 @@ import {
   parseStoredEvidence,
   parseStoredValidationGaps,
 } from "../features/memory/evidence";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import {
   minimalResultSummary,
   printBriefLines,

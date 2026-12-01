@@ -5,7 +5,8 @@ import { VERSION } from "../../constants";
 import { loadDatabaseConfig } from "../../database-config";
 import { commandError } from "../../effect/errors";
 import { apiUrl, toContractValue } from "../../effect/remote-http";
-import { parseJson, type JsonObject } from "../../json";
+import { parseJson } from "../../json";
+import type { JsonObject } from "../../json";
 import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 
@@ -50,12 +51,12 @@ async function workerStatus(url: string, token: string | undefined) {
       headers,
       body: "{}",
     });
-  } catch (cause) {
+  } catch (error) {
     return {
       ...base,
       ok: false,
       reachable: false,
-      note: `The Worker could not be reached: ${cause instanceof Error ? cause.message : String(cause)}`,
+      note: `The Worker could not be reached: ${error instanceof Error ? error.message : String(error)}`,
     };
   }
   if (!response.ok) {

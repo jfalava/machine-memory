@@ -1,4 +1,5 @@
-import { jsonObject, jsonString, parseJson, type JsonObject } from "./json";
+import { jsonObject, jsonString, parseJson } from "./json";
+import type { JsonObject } from "./json";
 
 export type DatabaseConfig =
   | {
@@ -84,10 +85,11 @@ async function storedRemoteConfig(
   let stored: string | null;
   try {
     stored = await Bun.secrets.get(REMOTE_CREDENTIALS_SECRET);
-  } catch (cause) {
+  } catch (error) {
     if (required) {
       throw new Error(
-        `Remote backend requested, but stored credentials could not be read from the OS keychain. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN. ${String(cause)}`,
+        `Remote backend requested, but stored credentials could not be read from the OS keychain. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN. ${String(error)}`,
+        { cause: error },
       );
     }
     return undefined;
@@ -153,8 +155,8 @@ export async function loadCurrentRemoteConfig(
     return stored
       ? { config: { kind: "remote", ...stored } }
       : { config: configured };
-  } catch (warningCause) {
-    return { config: configured, warningCause };
+  } catch (error) {
+    return { config: configured, warningCause: error };
   }
 }
 
@@ -182,9 +184,10 @@ function parseRemoteCredentials(stored: string): RemoteCredentials {
   let parsed: ReturnType<typeof parseJson>;
   try {
     parsed = parseJson(stored);
-  } catch (cause) {
+  } catch (error) {
     throw new Error(
-      `Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' again to overwrite them. ${String(cause)}`,
+      `Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' again to overwrite them. ${String(error)}`,
+      { cause: error },
     );
   }
   const candidate = jsonObject(parsed);

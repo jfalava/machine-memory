@@ -6,8 +6,8 @@ import {
   normalizeStoredMemoryRow,
   validateEmbeddingText,
   VECTOR_SYNC_NEVER,
-  type JsonValue,
 } from "@machine-memory/contract";
+import type { JsonValue } from "@machine-memory/contract";
 import { Schema } from "effect";
 
 // Each delivery is re-sent once, an hour later, to overwrite a mutation that
@@ -105,9 +105,9 @@ async function currentVector(
       Schema.decodeUnknownSync(StoredMemoryRowSchema)(stored),
     );
     text = validateEmbeddingText(composeEmbeddingText(row), "Memory");
-  } catch (cause) {
+  } catch (error) {
     throw new UnembeddableMemoryError(
-      cause instanceof Error ? cause.message : String(cause),
+      error instanceof Error ? error.message : String(error),
     );
   }
   // Inactive rows need deletion, not a longer status-bearing embedding.

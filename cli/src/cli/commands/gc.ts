@@ -2,7 +2,8 @@ import { Effect } from "effect";
 
 import { printJson, usageError } from "../../cli-utils";
 import { repositoryForCurrentDirectory } from "../../repository";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 import { normalizeSqliteRow } from "../shared";
 

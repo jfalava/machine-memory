@@ -1,6 +1,7 @@
 import { Flag, GlobalFlag } from "effect/cli";
 
-import { asciiSafe, type CommandFlags, printJson } from "../../cli-utils";
+import { asciiSafe, printJson } from "../../cli-utils";
+import type { CommandFlags } from "../../cli-utils";
 import type { CommonFilters } from "../../constants";
 import type { JsonObject, JsonValue } from "../../json";
 import { readRepositories } from "../../repository";
@@ -9,7 +10,19 @@ import {
   parseStoredValidationGaps,
 } from "../features/memory/evidence";
 import { normalizeCertaintyValue, parseTags, stringValue } from "../shared";
-import { renderPretty } from "./pretty";
+
+export type PrettyRenderer = (command: string, data: JsonValue) => string;
+
+let prettyRenderer: PrettyRenderer | undefined;
+
+/**
+ * The --pretty renderer lives in cli/src/cli/human, which imports the terminal
+ * UI. app.ts loads it only when argv asks for --pretty, so JSON output never
+ * loads the UI.
+ */
+export function setPrettyRenderer(renderer: PrettyRenderer): void {
+  prettyRenderer = renderer;
+}
 
 export const prettyOutput = GlobalFlag.Setting("pretty")({
   flag: Flag.Boolean("pretty").pipe(
@@ -50,7 +63,10 @@ export function printCommandOutput(
   data: JsonValue,
 ) {
   if (prettyOutputEnabled(context.outputMode)) {
-    console.info(asciiSafe(renderPretty(context.command, data)));
+    if (prettyRenderer === undefined) {
+      throw new Error("The --pretty renderer was not loaded.");
+    }
+    console.info(asciiSafe(prettyRenderer(context.command, data)));
     return;
   }
   printJson(data);
@@ -76,7 +92,7 @@ function formatBriefMemoryLine(row: JsonObject): string {
   const evidence = parseStoredEvidence(row.evidence);
   const gaps = parseStoredValidationGaps(row.validation_gaps).length;
   const support = `${evidence.length > 0 ? ` <evidence:${evidence.join("+")}>` : ""}${gaps > 0 ? ` <gaps:${gaps}>` : ""}`;
-  const content = stringValue(row.content).replace(/\s+/g, " ").trim();
+  const content = stringValue(row.content).replaceAll(/\s+/g, " ").trim();
   // A read across several repositories says which one each memory is in.
   const where =
     readRepositories().length > 1 ? ` ${stringValue(row.repository)}` : "";
@@ -90,7 +106,7 @@ export function contentSnippet(
   content: JsonValue | undefined,
   maxChars = SNIPPET_MAX_CHARS,
 ): string {
-  const flattened = stringValue(content).replace(/\s+/g, " ").trim();
+  const flattened = stringValue(content).replaceAll(/\s+/g, " ").trim();
   return flattened.length > maxChars
     ? `${flattened.slice(0, maxChars - 1)}…`
     : flattened;

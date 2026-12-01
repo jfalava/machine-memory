@@ -35,19 +35,21 @@ import {
   sharedIdentifiers,
   StoredMemoryRowSchema,
   upsertRefusal,
-  type AddIntentHints,
-  type JsonObject,
-  type MatchedUpdateTarget,
-  type MemoryAddArgs,
-  type MemoryDeprecateResult,
-  type MemoryRow,
-  type MemoryStatus,
-  type MemoryType,
-  type MemoryWriteResult,
-  type ProductRequest,
-  type ReviewCandidateRow,
-  type UpsertMatchInfo,
   sqliteTimestamp,
+} from "@machine-memory/contract";
+import type {
+  AddIntentHints,
+  JsonObject,
+  MatchedUpdateTarget,
+  MemoryAddArgs,
+  MemoryDeprecateResult,
+  MemoryRow,
+  MemoryStatus,
+  MemoryType,
+  MemoryWriteResult,
+  ProductRequest,
+  ReviewCandidateRow,
+  UpsertMatchInfo,
 } from "@machine-memory/contract";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -57,17 +59,11 @@ import {
   fetchProductRow,
   fetchRankedProductRows,
   memoryNotFound,
-  type ApiContext,
-  type ProductHandlers,
 } from "./api-context";
+import type { ApiContext, ProductHandlers } from "./api-context";
 import { badRequest, conflict, notFound } from "./http-failure";
-import {
-  INSERT_SQL,
-  insertParams,
-  writerOf,
-  updateSets,
-  type InsertInput,
-} from "./product-api";
+import { INSERT_SQL, insertParams, writerOf, updateSets } from "./product-api";
+import type { InsertInput } from "./product-api";
 import {
   contentHead,
   scoredResultRow,

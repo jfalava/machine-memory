@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 
 export function handleMigrateCommand(commandContext: CommandContext) {

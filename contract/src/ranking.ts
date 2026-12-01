@@ -151,7 +151,7 @@ export function normalizeSuggestPath(value: string): string {
   if (!cleaned) {
     return "";
   }
-  return cleaned.replace(/^\.\/+/, "").replace(/\/{2,}/g, "/");
+  return cleaned.replace(/^\.\/+/, "").replaceAll(/\/{2,}/g, "/");
 }
 
 /** Search terms from path segments and their `.`/`_`/`-` pieces. */

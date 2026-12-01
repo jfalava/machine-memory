@@ -8,7 +8,7 @@ test("integrity triggers avoid nested END tokens in D1 HTTP batches", async () =
     "utf8",
   );
   // CASE expressions add END tokens that the remote trigger splitter misreads.
-  expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
+  expect(sql.replaceAll(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
 });
 
 test("history triggers use D1-compatible trigger bodies", async () => {
@@ -16,7 +16,7 @@ test("history triggers use D1-compatible trigger bodies", async () => {
     new URL("../migrations/0004_memory_history.sql", import.meta.url),
     "utf8",
   );
-  expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
+  expect(sql.replaceAll(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
 });
 
 test("evidence migrations keep columns separate from rerunnable D1-compatible triggers", async () => {
@@ -31,7 +31,7 @@ test("evidence migrations keep columns separate from rerunnable D1-compatible tr
   // The local CLI reruns 0006 on every migration, so it must not add columns.
   expect(triggers).not.toMatch(/\bALTER\b/i);
   expect(columns).not.toMatch(/\bTRIGGER\b/i);
-  expect(triggers.replace(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
+  expect(triggers.replaceAll(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
 });
 
 test("the embedding budget migration replaces both validation triggers and is rerunnable", async () => {
@@ -39,7 +39,7 @@ test("the embedding budget migration replaces both validation triggers and is re
     new URL("../migrations/0007_embedding_budget.sql", import.meta.url),
     "utf8",
   );
-  const statements = sql.replace(/^--.*$/gm, "");
+  const statements = sql.replaceAll(/^--.*$/gm, "");
   expect(statements).not.toMatch(/\bCASE\b/i);
   expect(statements).not.toMatch(/\bALTER\b/i);
   for (const trigger of [
@@ -59,7 +59,7 @@ test("the vector sync queue migration dates every queued write", async () => {
     new URL("../migrations/0008_vector_sync_queue.sql", import.meta.url),
     "utf8",
   );
-  const statements = sql.replace(/^--.*$/gm, "");
+  const statements = sql.replaceAll(/^--.*$/gm, "");
   expect(statements).not.toMatch(/\bCASE\b/i);
   for (const trigger of [
     "memory_vector_insert",
@@ -78,7 +78,7 @@ test("the tag map migration only creates its table and can run again", async () 
     "utf8",
   );
   const statements = sql
-    .replace(/^--.*$/gm, "")
+    .replaceAll(/^--.*$/gm, "")
     .split(";")
     .map((statement) => statement.trim())
     .filter(Boolean);
@@ -94,7 +94,7 @@ test("the vector sync model migration adds the column once and backfills in one 
     "utf8",
   );
   const statements = sql
-    .replace(/^--.*$/gm, "")
+    .replaceAll(/^--.*$/gm, "")
     .split(";")
     .map((statement) => statement.trim())
     .filter(Boolean);
@@ -104,5 +104,5 @@ test("the vector sync model migration adds the column once and backfills in one 
   );
   // Triggers do not name the column, so writes queued by them leave it as it is.
   expect(sql).not.toMatch(/\bTRIGGER\b/i);
-  expect(sql.replace(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
+  expect(sql.replaceAll(/^--.*$/gm, "")).not.toMatch(/\bCASE\b/i);
 });

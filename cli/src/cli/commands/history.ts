@@ -9,14 +9,11 @@ import { Effect } from "effect";
 
 import { usageError } from "../../cli-utils";
 import { commandError } from "../../effect/errors";
-import {
-  jsonNumber,
-  jsonObject,
-  jsonString,
-  type JsonObject,
-} from "../../json";
+import { jsonNumber, jsonObject, jsonString } from "../../json";
+import type { JsonObject } from "../../json";
 import { repositoryForCurrentDirectory } from "../../repository";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import { printCommandOutput } from "../runtime/output";
 import {
   normalizeSqliteRow,
@@ -92,7 +89,6 @@ export function handleHistoryCommand(commandCtx: CommandContext) {
   });
 }
 
-// oxlint-disable-next-line max-statements, complexity -- restore validates a conditional complete-row mutation
 export function handleRestoreCommand(commandCtx: CommandContext) {
   // oxlint-disable-next-line max-statements, complexity -- restore validates a conditional complete-row mutation
   return Effect.gen(function* () {

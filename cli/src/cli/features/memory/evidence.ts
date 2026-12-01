@@ -3,21 +3,13 @@ import {
   VALIDATION_GAP_MAX_CHARS,
   VALIDATION_GAPS_MAX,
   evidenceWriteError,
-  type Certainty,
-  type EvidenceKind,
 } from "@machine-memory/contract";
+import type { Certainty, EvidenceKind } from "@machine-memory/contract";
 
-import {
-  type CommandFlags,
-  getFlagValue,
-  usageError,
-} from "../../../cli-utils";
-import {
-  jsonStringArray,
-  parseJson,
-  storedStringArray,
-  type JsonValue,
-} from "../../../json";
+import { getFlagValue, usageError } from "../../../cli-utils";
+import type { CommandFlags } from "../../../cli-utils";
+import { jsonStringArray, parseJson, storedStringArray } from "../../../json";
+import type { JsonValue } from "../../../json";
 
 const CLEAR_VALUES = new Set(["", "[]", "none"]);
 
@@ -44,7 +36,9 @@ function flagJsonArray(raw: string, flag: string): string[] {
     if (parsed !== undefined) {
       return [...parsed];
     }
-  } catch {}
+  } catch {
+    // Malformed JSON gets the same usage error as a non-array value.
+  }
   return usageError(`Invalid ${flag} value: expected a JSON string array.`);
 }
 

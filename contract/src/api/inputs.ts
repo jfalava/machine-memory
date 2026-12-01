@@ -17,10 +17,12 @@ import {
   MEMORY_STATUSES,
   MEMORY_TYPES,
   QUERY_OPERATIONS,
-  type Certainty,
-  type EvidenceKind,
-  type MemoryStatus,
-  type MemoryType,
+} from "../literals";
+import type {
+  Certainty,
+  EvidenceKind,
+  MemoryStatus,
+  MemoryType,
 } from "../literals";
 
 const SqlParamSchema = Schema.Union([
@@ -172,10 +174,10 @@ export function normalizeMigrationRequest(
       if (row.status === "active") {
         validateEmbeddingText(composeEmbeddingText(row), "Memory");
       }
-    } catch (cause) {
+    } catch (error) {
       return {
         ok: false,
-        error: `Invalid source_id ${row.source_id}: ${cause instanceof Error ? cause.message : "Invalid memory."}`,
+        error: `Invalid source_id ${row.source_id}: ${error instanceof Error ? error.message : "Invalid memory."}`,
       };
     }
   }

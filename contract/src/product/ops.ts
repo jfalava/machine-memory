@@ -25,11 +25,13 @@ import {
   UPSERT_MIN_SIMILARITY,
   UPSERT_DEFAULT_MIN_SCORE,
   EVIDENCE_KINDS,
-  type Certainty,
-  type EvidenceKind,
-  type MemoryStatus,
-  type MemoryType,
-  type SearchMode,
+} from "../literals";
+import type {
+  Certainty,
+  EvidenceKind,
+  MemoryStatus,
+  MemoryType,
+  SearchMode,
 } from "../literals";
 import { COVERAGE_DIRECTORIES_MAX } from "../path-tags";
 

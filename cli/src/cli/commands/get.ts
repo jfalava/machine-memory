@@ -2,7 +2,8 @@ import { Effect } from "effect";
 
 import { usageError } from "../../cli-utils";
 import type { JsonObject } from "../../json";
-import { requireDatabase, type CommandContext } from "../runtime/context";
+import { requireDatabase } from "../runtime/context";
+import type { CommandContext } from "../runtime/context";
 import {
   minimalResultSummary,
   printRead,

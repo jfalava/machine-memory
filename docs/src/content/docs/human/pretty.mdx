@@ -26,6 +26,16 @@ machine-memory --pretty list --remote
 Commands such as `list`, `query`, `get`, `suggest`, `sweep`, and `export` use
 readable tables and labeled fields. Long values wrap to fit the terminal.
 
+Memory text is shown without terminal control sequences, so a stored memory
+cannot retitle the window, write the clipboard or clear the screen.
+
+Tables use Unicode box drawing. With `--ascii`, or `MACHINE_MEMORY_GLYPHS=ascii`,
+they use `+`, `-` and `|`, and the other symbols are ASCII too:
+
+```sh
+machine-memory list --remote --pretty --ascii
+```
+
 ## Output precedence
 
 `--pretty` only changes the output of machine commands. Human-oriented
