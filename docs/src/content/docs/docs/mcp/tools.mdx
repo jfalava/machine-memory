@@ -166,15 +166,16 @@ Call `memory_size` before long writes.
 
 Every tool declares an `outputSchema`, and a successful call returns its result object as `structuredContent`, so clients that call tools from code get typed objects. The text block carries the same object as JSON, wrapped in a one-element array, for clients that read text. A failure, including an id that does not exist, sets `isError: true`, carries the message as text, and names a stable code in `_meta["machine-memory/error"].code`:
 
-| Code                 | Meaning                                                            |
-| -------------------- | ------------------------------------------------------------------ |
-| `invalid_request`    | The API refused the arguments, such as a near-duplicate add        |
-| `not_found`          | No memory with that id in the repository                           |
-| `conflict`           | The memory changed concurrently; read it again and retry           |
-| `insufficient_scope` | The token lacks `mcp:read` or `mcp:write`                          |
-| `unauthorized`       | The API refused the gateway's token                                |
-| `upstream_error`     | The API was unreachable or answered with something other than JSON |
-| `internal_error`     | Anything else                                                      |
+| Code                 | Meaning                                                                                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`    | The API refused the arguments                                                                                                                                                                                 |
+| `duplicate`          | `memory_add` refused: the active memory `existing_id` (also in `_meta`) already states nearly the same thing. A retried add that already succeeded gets this too, so read that memory instead of adding again |
+| `not_found`          | No memory with that id in the repository                                                                                                                                                                      |
+| `conflict`           | The memory changed concurrently; read it again and retry                                                                                                                                                      |
+| `insufficient_scope` | The token lacks `mcp:read` or `mcp:write`                                                                                                                                                                     |
+| `unauthorized`       | The API refused the gateway's token                                                                                                                                                                           |
+| `upstream_error`     | The API was unreachable or answered with something other than JSON                                                                                                                                            |
+| `internal_error`     | Anything else                                                                                                                                                                                                 |
 
 Arguments that fail the input schema are refused by the MCP SDK before the tool runs, with an `Input validation error` message and no code.
 

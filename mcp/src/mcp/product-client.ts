@@ -27,6 +27,7 @@ export type ToolErrorCode =
   | "insufficient_scope"
   | "not_found"
   | "conflict"
+  | "duplicate"
   | "upstream_error"
   | "internal_error";
 
@@ -49,24 +50,29 @@ function codeForStatus(status: number): ToolErrorCode {
 
 export class ProductApiError extends Error {
   readonly code: ToolErrorCode;
-  constructor(code: ToolErrorCode, message: string) {
+  /** With code duplicate: the active memory that already states the fact. */
+  readonly existingId: number | undefined;
+  constructor(code: ToolErrorCode, message: string, existingId?: number) {
     super(message);
     this.name = "ProductApiError";
     this.code = code;
+    this.existingId = existingId;
   }
 }
 
-function failureMessage(status: number, body: JsonValue): string {
+function failureError(status: number, body: JsonValue): ProductApiError {
   // SAFETY: failure bodies are small JSON objects; decode is total.
   const failure = decodeResponse(ErrorBodySchema, body, "mcp/product");
   if (failure !== undefined) {
-    return failure.error;
+    return failure.code === "duplicate"
+      ? new ProductApiError("duplicate", failure.error, failure.existing_id)
+      : new ProductApiError(codeForStatus(status), failure.error);
   }
   const simple = decodeResponse(SimpleErrorBodySchema, body, "mcp/product");
-  if (simple !== undefined) {
-    return simple.error;
-  }
-  return `API product route returned HTTP ${status}.`;
+  return new ProductApiError(
+    codeForStatus(status),
+    simple?.error ?? `API product route returned HTTP ${status}.`,
+  );
 }
 
 async function readProductBody(response: Response): Promise<JsonValue> {
@@ -119,10 +125,7 @@ export async function postProduct<R extends ProductRoute>(
   }
   const json = await readProductBody(response);
   if (!response.ok) {
-    throw new ProductApiError(
-      codeForStatus(response.status),
-      failureMessage(response.status, json),
-    );
+    throw failureError(response.status, json);
   }
   const success = decodeResponse(operation.response, json, label);
   if (success === undefined) {

@@ -14,8 +14,17 @@ export function structuredResult<T extends Record<string, unknown>>(
   };
 }
 
-/** The message as text; the code in `_meta` for scripts that branch on it. */
+/**
+ * The message as text; the code in `_meta` for scripts that branch on it, with
+ * the memory a duplicate add names as `existing_id`.
+ */
 export function errorResult(cause: unknown): ErrorToolResult {
+  const known = cause instanceof ProductApiError ? cause : undefined;
+  const code = known?.code ?? "internal_error";
+  const error =
+    known?.existingId === undefined
+      ? { code }
+      : { code, existing_id: known.existingId };
   return {
     content: [
       {
@@ -24,9 +33,7 @@ export function errorResult(cause: unknown): ErrorToolResult {
       },
     ],
     _meta: {
-      "machine-memory/error": {
-        code: cause instanceof ProductApiError ? cause.code : "internal_error",
-      },
+      "machine-memory/error": error,
     },
     isError: true,
   };

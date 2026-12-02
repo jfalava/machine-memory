@@ -26,6 +26,9 @@ export type StructuredToolResult<T> = TextToolResult & {
 export type ErrorToolResult = TextToolResult & {
   readonly isError: true;
   readonly _meta: {
-    readonly "machine-memory/error": { readonly code: ToolErrorCode };
+    readonly "machine-memory/error": {
+      readonly code: ToolErrorCode;
+      readonly existing_id?: number;
+    };
   };
 };

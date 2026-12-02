@@ -392,13 +392,20 @@ function firstText(result: {
 }
 
 const ErrorMetaSchema = Schema.Struct({
-  "machine-memory/error": Schema.Struct({ code: Schema.String }),
+  "machine-memory/error": Schema.Struct({
+    code: Schema.String,
+    existing_id: Schema.optionalKey(Schema.Int),
+  }),
 });
 
-function errorCode(result: { _meta?: object }): string {
+function errorMeta(result: { _meta?: object }) {
   return Schema.decodeUnknownSync(ErrorMetaSchema)(result._meta)[
     "machine-memory/error"
-  ].code;
+  ];
+}
+
+function errorCode(result: { _meta?: object }): string {
+  return errorMeta(result).code;
 }
 
 describe("mcp gateway to api product routes", () => {
@@ -849,6 +856,40 @@ describe("mcp gateway to api product routes", () => {
     });
     expect(result.isError).toBe(true);
     expect(firstText(result)).toContain("strongly enough to update");
+    expect(errorMeta(result)).toEqual({ code: "invalid_request" });
+  });
+
+  test("memory_add passes a duplicate refusal on with the existing memory's id", async () => {
+    const message =
+      "Memory #7 already states nearly the same thing (text_overlap 0.875, at or above 0.78). Nothing was written.";
+    const client = await linkedClient({
+      api: stubApi(
+        {
+          "/product/add": {
+            status: 400,
+            body: {
+              ok: false,
+              error: message,
+              code: "duplicate",
+              existing_id: 7,
+            },
+          },
+        },
+        [],
+      ),
+      apiToken: "test-token",
+    });
+    try {
+      const result = await client.callTool({
+        name: "memory_add",
+        arguments: { repository: "o/r", content: "deploy with bun" },
+      });
+      expect(result.isError).toBe(true);
+      expect(firstText(result)).toBe(message);
+      expect(errorMeta(result)).toEqual({ code: "duplicate", existing_id: 7 });
+    } finally {
+      await client.close();
+    }
   });
 
   test("memory_size returns an over-budget report as a result, not an error", async () => {
