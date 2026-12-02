@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@effect/platform-bun": "catalog:effect",
-    "@jfalava/ui": "0.1.4",
+    "@jfalava/ui-effect-cli": "0.2.0",
     "@machine-memory/contract": "workspace:*",
     "effect": "catalog:effect"
   },

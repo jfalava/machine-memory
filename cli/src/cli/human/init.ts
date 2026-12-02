@@ -1,7 +1,7 @@
 import { dirname, relative, resolve } from "node:path";
 
-import { PromptUnavailableError, select } from "@jfalava/ui/cli/prompt";
-import { Style } from "@jfalava/ui/cli/style";
+import { PromptUnavailableError, select } from "@jfalava/ui-effect-cli/prompt";
+import { Style } from "@jfalava/ui-effect-cli/style";
 import { Effect } from "effect";
 
 import type { CommandFlags } from "../../cli-utils";

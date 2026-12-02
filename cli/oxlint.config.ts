@@ -18,7 +18,11 @@ export default defineConfig({
           {
             patterns: [
               {
-                group: ["@jfalava/ui", "@jfalava/ui/**", "**/human/*"],
+                group: [
+                  "@jfalava/ui-effect-cli",
+                  "@jfalava/ui-effect-cli/**",
+                  "**/human/*",
+                ],
                 allowTypeImports: true,
                 message:
                   "Only src/cli/human imports the terminal UI; reach it through src/cli/human-loader.ts.",
