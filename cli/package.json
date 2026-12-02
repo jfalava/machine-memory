@@ -1,6 +1,6 @@
 {
   "name": "@machine-memory/cli",
-  "version": "0.29.0",
+  "version": "0.29.1",
   "bin": {
     "machine-memory": "src/app.ts"
   },
@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@effect/platform-bun": "catalog:effect",
-    "@jfalava/ui": "0.1.2",
+    "@jfalava/ui": "0.1.4",
     "@machine-memory/contract": "workspace:*",
     "effect": "catalog:effect"
   },
