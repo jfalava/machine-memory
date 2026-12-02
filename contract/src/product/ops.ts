@@ -1,7 +1,7 @@
 /**
  * Product request schemas shared by API validation and MCP tool discovery.
  */
-import { Schema } from "effect";
+import { Schema, SchemaTransformation } from "effect";
 
 import {
   CertaintySchema,
@@ -44,6 +44,35 @@ const searchLimit = SearchLimitInputSchema.annotateKey({
 });
 
 const optionalString = Schema.optionalKey(Schema.String);
+
+/**
+ * A list input: an array of strings, or one comma-separated string as the CLI
+ * and older clients send it. Decodes to the comma-separated string the
+ * product logic reads.
+ */
+const joinList = SchemaTransformation.transform<
+  string,
+  string | readonly string[]
+>({
+  decode: (value) => (typeof value === "string" ? value : value.join(",")),
+  encode: (value) => value,
+});
+/** The description goes on the input side, which tool discovery publishes. */
+function optionalList(description: string) {
+  return Schema.optionalKey(
+    Schema.Union([Schema.String, Schema.Array(Schema.String)])
+      .annotate({ description })
+      .pipe(Schema.decodeTo(Schema.String, joinList)),
+  );
+}
+function nonEmptyList(description: string) {
+  return Schema.Union([
+    Schema.NonEmptyString,
+    Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+  ])
+    .annotate({ description })
+    .pipe(Schema.decodeTo(Schema.NonEmptyString, joinList));
+}
 const optionalBoolean = Schema.optionalKey(Schema.Boolean);
 const positiveInt = Schema.Int.check(Schema.isGreaterThan(0));
 const memoryId = positiveInt.annotateKey({ description: "Numeric memory id." });
@@ -204,9 +233,9 @@ export function normalizeMemoryListArgs(
 
 export const MemorySuggestArgsInputSchema = Schema.Struct({
   repository: RepositorySchema,
-  files: Schema.NonEmptyString.annotateKey({
-    description: "Comma-separated file paths, e.g. src/auth.ts,src/routes.ts.",
-  }),
+  files: nonEmptyList(
+    'File paths, as an array or one comma-separated string, e.g. ["src/auth.ts", "src/routes.ts"].',
+  ),
   query: optionalString,
   limit: searchLimit,
   ...filterFields,
@@ -260,13 +289,12 @@ export const MemoryAddArgsInputSchema = Schema.Struct({
     description:
       "Canonical memory content. Put commands, paths, keys, and exact identifiers first.",
   }),
-  tags: optionalString.annotateKey({
-    description: "Comma-separated tags, e.g. area:cli,topic:backend.",
-  }),
-  paths: optionalString.annotateKey({
-    description:
-      "Comma-separated paths of the files the memory is about, e.g. src/auth.ts,src/routes.ts. The repository's tag map adds the tags of every prefix that matches; the result lists them in path_tag_matches and the paths that matched nothing in unmatched_paths.",
-  }),
+  tags: optionalList(
+    'Tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:backend"].',
+  ),
+  paths: optionalList(
+    'Paths of the files the memory is about, as an array or one comma-separated string, e.g. ["src/auth.ts", "src/routes.ts"]. The repository\'s tag map adds the tags of every prefix that matches; the result lists them in path_tag_matches and the paths that matched nothing in unmatched_paths.',
+  ),
   context: optionalString.annotateKey({
     description: "Supporting context for the memory.",
   }),
@@ -352,18 +380,15 @@ export const MemoryUpdateArgsSchema = Schema.Struct({
       "The whole new content. Omit it to change only the other fields; the stored content is then kept.",
   }),
   allow_drop: allowDropField,
-  tags: optionalString.annotateKey({
-    description:
-      "Comma-separated tags that replace the stored tags, e.g. area:cli,topic:backend. To change some tags, use add_tags and remove_tags instead.",
-  }),
-  add_tags: optionalString.annotateKey({
-    description:
-      "Comma-separated tags to add to the stored tags. Cannot be combined with tags.",
-  }),
-  remove_tags: optionalString.annotateKey({
-    description:
-      "Comma-separated tags to remove from the stored tags. Cannot be combined with tags.",
-  }),
+  tags: optionalList(
+    'Tags that replace the stored tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:backend"]. To change some tags, use add_tags and remove_tags instead.',
+  ),
+  add_tags: optionalList(
+    "Tags to add to the stored tags, as an array or one comma-separated string. Cannot be combined with tags.",
+  ),
+  remove_tags: optionalList(
+    "Tags to remove from the stored tags, as an array or one comma-separated string. Cannot be combined with tags.",
+  ),
   context: optionalString.annotateKey({
     description:
       'Supporting context that replaces the stored context; "" clears it.',
@@ -416,9 +441,9 @@ export const MemorySizeArgsInputSchema = Schema.Struct({
     description:
       "Canonical memory content. Put commands, paths, keys, and exact identifiers first.",
   }),
-  tags: optionalString.annotateKey({
-    description: "Comma-separated tags, e.g. area:cli,topic:backend.",
-  }),
+  tags: optionalList(
+    'Tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:backend"].',
+  ),
   context: optionalString.annotateKey({
     description: "Supporting context for the memory.",
   }),
@@ -470,10 +495,9 @@ export const MemoryDeprecateArgsSchema = Schema.Struct({
 
 export const TagMapListArgsSchema = Schema.Struct({
   repository: RepositorySchema,
-  paths: optionalString.annotateKey({
-    description:
-      "Comma-separated file paths. When given, the result also reports the tags the map assigns to them, the prefix each path matched, and the paths that matched nothing.",
-  }),
+  paths: optionalList(
+    "File paths, as an array or one comma-separated string. When given, the result also reports the tags the map assigns to them, the prefix each path matched, and the paths that matched nothing.",
+  ),
 });
 
 const pathPrefix = Schema.NonEmptyString.annotateKey({
@@ -484,10 +508,9 @@ const pathPrefix = Schema.NonEmptyString.annotateKey({
 export const TagMapSetArgsSchema = Schema.Struct({
   repository: RepositorySchema,
   path_prefix: pathPrefix,
-  tags: Schema.NonEmptyString.annotateKey({
-    description:
-      "Comma-separated tags for memories about files under the prefix, e.g. area:cli,topic:commands. They replace the tags the prefix had.",
-  }),
+  tags: nonEmptyList(
+    'Tags for memories about files under the prefix, as an array or one comma-separated string, e.g. ["area:cli", "topic:commands"]. They replace the tags the prefix had.',
+  ),
 });
 
 export const TagMapDeleteArgsSchema = Schema.Struct({

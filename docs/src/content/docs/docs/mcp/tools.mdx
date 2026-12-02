@@ -14,7 +14,7 @@ After [enabling MCP](/docs/mcp/enable) and connecting a client to `/mcp`, these 
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | Read     | `memory_suggest`, `memory_query`, `memory_get`, `memory_history`, `memory_list`, `tag_map_list`                                             | Empty or not-found; nothing lost        |
 | Maintain | `memory_doctor`, `memory_stats`, `memory_gc`, `memory_coverage`                                                                             | Empty report; nothing lost              |
-| Check    | `memory_verify`, `memory_diff`                                                                                                              | Not-found message; nothing lost         |
+| Check    | `memory_verify`, `memory_diff`                                                                                                              | Not-found tool error; nothing lost      |
 | Measure  | `memory_size`                                                                                                                               | N/A (no repository)                     |
 | Discover | `list_repositories`                                                                                                                         | N/A                                     |
 | Write    | `memory_add`, `memory_update`, `memory_restore`, `memory_deprecate`, `memory_delete`, `memory_delete_many`, `tag_map_set`, `tag_map_delete` | Required exact `owner/name`; no default |
@@ -85,7 +85,7 @@ The tag map gives memories about one directory the same tags. `tag_map_set` (`{ 
 
 ### Suggest
 
-`memory_suggest` ports the CLI `suggest` command for the pre-edit scan. Pass comma-separated `files` plus an optional extra `query`; it returns the derived path terms, the directory neighborhood (`tags` / `paths` hints), `no_strong_match`, and scored results. A result is `strong` only when the memory names a suggested file by full path or specific file name. Manifests and lockfiles are searched by directory, not by name, and listed in `generic_files`.
+`memory_suggest` ports the CLI `suggest` command for the pre-edit scan. Pass `files`, an array of paths or one comma-separated string, plus an optional extra `query`; it returns the derived path terms, the directory neighborhood (`tags` / `paths` hints), `no_strong_match`, and scored results. A result is `strong` only when the memory names a suggested file by full path or specific file name. Manifests and lockfiles are searched by directory, not by name, and listed in `generic_files`.
 
 ### Verify and diff
 
@@ -136,14 +136,14 @@ Filters `status`, `memory_type`, and `certainty` use the same enums as the CLI.
 
 Search results and full rows include `evidence` and `validation_gaps`. Neither is embedded, so they do not affect semantic search or the size budget.
 
-`memory_query` returns `{ count, no_strong_match, results }`. Each result includes `score`, which only ranks within the response, plus absolute relevance fields: `match_strength` (`strong`, `weak`, or `none`), `term_coverage`, `exact_matches`, and `matched_terms` with `matched_in` (the fields that hold them). A status memory past its expiry is left out unless `memory_type` is `status`. Strong results come first. When `no_strong_match` is true, treat the results as loosely related candidates. The thresholds match the CLI; see [query match strength](/machine/query#match-strength).
+`memory_query` returns `{ count, no_strong_match, results }`. Each result includes `score`, which only ranks within the response, plus absolute relevance fields: `match_strength` (`strong`, `weak`, or `none`), `term_coverage`, `exact_matches`, and `matched_terms` with `matched_in` (the fields that hold them). A status memory past its expiry is left out unless `memory_type` is `status`. Strong results come first. Query and suggest results do not page: raise `limit` (up to 50) for more. When `no_strong_match` is true, treat the results as loosely related candidates. The thresholds match the CLI; see [query match strength](/machine/query#match-strength).
 
 ### Writes
 
 Typical fields on `memory_add` / `memory_update`:
 
 - `content` (required on add) — put commands, paths, and identifiers in the first sentence
-- `tags` — comma-separated, e.g. `area:cli,topic:backend,kind:decision`
+- `tags` — an array or one comma-separated string, e.g. `["area:cli", "topic:backend"]` or `area:cli,topic:backend`; `add_tags` and `remove_tags` take the same forms, and so do `paths`, `memory_suggest`'s `files` and the tag map's `tags` and `paths`
 - `paths` (add only) — the files the memory is about; adds the tags of every [tag map](/machine/tag-map) prefix they fall under, and the result lists them in `path_tag_matches` and the paths no prefix matched in `unmatched_paths`
 - `context` — optional supporting text
 - `memory_type` — `decision`, `convention`, `gotcha`, `preference`, `constraint`, `reference`, `status`
@@ -157,12 +157,28 @@ Typical fields on `memory_add` / `memory_update`:
 
 A memory's embedded text (content, plus `Tags:` and `Context:` lines when set) is at most 2,000 UTF-8 bytes. Memory type, status, and certainty are not counted. The CLI enforces the same limit.
 
-- **`memory_size`** — measures without writing; a report over the limit sets `isError: true` and includes `over_by_bytes`
+- **`memory_size`** — measures without writing; over the limit, the report has `within_budget: false` and `over_by_bytes`
 - **`memory_add` / `memory_update`** — refuse a memory over the limit before any D1 write; the error says how many bytes to remove
 
 Call `memory_size` before long writes.
 
 ## Response shape
+
+Every tool declares an `outputSchema`, and a successful call returns its result object as `structuredContent`, so clients that call tools from code get typed objects. The text block carries the same object as JSON, wrapped in a one-element array, for clients that read text. A failure, including an id that does not exist, sets `isError: true`, carries the message as text, and names a stable code in `_meta["machine-memory/error"].code`:
+
+| Code                 | Meaning                                                            |
+| -------------------- | ------------------------------------------------------------------ |
+| `invalid_request`    | The API refused the arguments, such as a near-duplicate add        |
+| `not_found`          | No memory with that id in the repository                           |
+| `conflict`           | The memory changed concurrently; read it again and retry           |
+| `insufficient_scope` | The token lacks `mcp:read` or `mcp:write`                          |
+| `unauthorized`       | The API refused the gateway's token                                |
+| `upstream_error`     | The API was unreachable or answered with something other than JSON |
+| `internal_error`     | Anything else                                                      |
+
+Arguments that fail the input schema are refused by the MCP SDK before the tool runs, with an `Input validation error` message and no code.
+
+Every tool also has a `title` and annotations: reads set `readOnlyHint`, and writes set `destructiveHint` and `idempotentHint`, so a client can gate destructive calls and know which ones are safe to retry.
 
 Successful writes echo scope so a wrong namespace is obvious in the transcript:
 

@@ -4,6 +4,7 @@ import { jsonNumber, jsonString } from "./json";
 import type { JsonObject, JsonValue } from "./json";
 import type {
   MemoryDoctorFinding,
+  MemoryDoctorFindingKind,
   MemoryDoctorResult,
 } from "./product/results";
 import { factTerms, jaccardSimilarity, sqliteDateToMs } from "./ranking";
@@ -111,12 +112,14 @@ export function canonicalTags(value: string): string {
   return normalizeTags(value).join(",");
 }
 
-function finding(
-  kind: string,
+function finding<K extends MemoryDoctorFindingKind>(
+  kind: K,
   ids: number[],
-  details: JsonObject = {},
+  details: Extract<MemoryDoctorFinding, { kind: K }>["details"],
 ): MemoryDoctorFinding {
-  return { kind, ids, details };
+  // SAFETY: details is typed by kind, so the object is that kind's member of
+  // the union; TypeScript cannot correlate the generic with the union itself.
+  return { kind, ids, details } as MemoryDoctorFinding;
 }
 
 function integerOrNull(value: JsonValue | undefined): number | null {

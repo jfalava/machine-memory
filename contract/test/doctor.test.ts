@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { analyzeMemoryDoctor } from "../src/index";
-import type { JsonObject } from "../src/index";
+import type {
+  JsonObject,
+  MemoryDoctorFinding,
+  MemoryDoctorFindingKind,
+} from "../src/index";
 
 const NOW = Date.parse("2026-11-15T00:00:00Z");
 
@@ -22,9 +26,13 @@ function row(id: number, fields: JsonObject): JsonObject {
   };
 }
 
-function findings(rows: JsonObject[], kind: string) {
+function findings<K extends MemoryDoctorFindingKind>(
+  rows: JsonObject[],
+  kind: K,
+) {
   return analyzeMemoryDoctor("o/r", rows, NOW).findings.filter(
-    (finding) => finding.kind === kind,
+    (finding): finding is Extract<MemoryDoctorFinding, { kind: K }> =>
+      finding.kind === kind,
   );
 }
 

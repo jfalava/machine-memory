@@ -214,6 +214,7 @@ export {
   type MemoryDeprecateResult,
   type MemoryDeprecateSuccess,
   type MemoryDoctorFinding,
+  type MemoryDoctorFindingKind,
   type MemoryGetResult,
   type MemoryGetSuccess,
   type MemoryHistoryEntry,

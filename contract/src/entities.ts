@@ -89,7 +89,7 @@ export const OptionalTagsFilterSchema = Schema.optionalKey(Schema.String);
 
 /** Memory fields returned in search summaries. */
 export const MemorySummarySchema = Schema.Struct({
-  id: Schema.Finite,
+  id: Schema.Int,
   repository: Schema.String,
   content: Schema.String,
   tags: Schema.String,

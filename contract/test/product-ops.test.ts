@@ -196,6 +196,40 @@ describe("product ops schemas", () => {
     });
   });
 
+  it("takes list inputs as an array or a comma-separated string and passes on the string", () => {
+    const tagMap = PRODUCT_OPERATIONS["tag-map-set"].request;
+    const base = { repository: "owner/name", path_prefix: "src/cli" };
+    expect(
+      decodeRequest(tagMap, { ...base, tags: ["area:cli", "topic:commands"] }),
+    ).toEqual({
+      ok: true,
+      value: { ...base, tags: "area:cli,topic:commands" },
+    });
+    expect(decodeRequest(tagMap, { ...base, tags: "area:cli" })).toEqual({
+      ok: true,
+      value: { ...base, tags: "area:cli" },
+    });
+    expect(decodeRequest(tagMap, { ...base, tags: [] }).ok).toBe(false);
+    expect(decodeRequest(tagMap, { ...base, tags: [1] }).ok).toBe(false);
+    // On update an empty list replaces the stored tags with none.
+    expect(
+      decodeRequest(MemoryUpdateArgsSchema, {
+        repository: "owner/name",
+        id: 7,
+        tags: [],
+        add_validation_gaps: ["a,b"],
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        repository: "owner/name",
+        id: 7,
+        tags: "",
+        add_validation_gaps: ["a,b"],
+      },
+    });
+  });
+
   it("bounds the expected update count on update", () => {
     const update = { repository: "owner/name", id: 1, content: "new" };
     expect(
