@@ -361,13 +361,11 @@ function runParsed(
         const failure =
           error instanceof Error ? error : new Error("Unexpected CLI failure.");
         renderError(failure, commandPathName, pretty, session);
-        if (
-          !(
-            CliError.isCliError(error) &&
-            Predicate.isTagged(error, "ShowHelp") &&
-            error.errors.length === 0
-          )
-        ) {
+        if (!(
+          CliError.isCliError(error) &&
+          Predicate.isTagged(error, "ShowHelp") &&
+          error.errors.length === 0
+        )) {
           process.exitCode = 1;
         }
       }),
