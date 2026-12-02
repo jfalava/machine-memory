@@ -69,13 +69,13 @@ export const productReadHandlers = (
       const countRows = yield* ctx.sql.unsafe<JsonObject>(REPOSITORY_COUNT_SQL);
       const totalCount = jsonNumber(countRows[0]?.total_count) ?? 0;
       const repositories = rows.flatMap((row) => {
-        const slug = jsonString(row.repository);
-        if (!slug) {
+        const repository = jsonString(row.repository);
+        if (!repository) {
           return [];
         }
         return [
           {
-            slug,
+            repository,
             total: jsonNumber(row.total) ?? 0,
             active: jsonNumber(row.active) ?? 0,
             deprecated: jsonNumber(row.deprecated) ?? 0,

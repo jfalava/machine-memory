@@ -1,9 +1,13 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { withActivity } from "@jfalava/ui/cli/progress";
-import { PromptUnavailableError, secret, text } from "@jfalava/ui/cli/prompt";
-import { Style } from "@jfalava/ui/cli/style";
+import { withActivity } from "@jfalava/ui-effect-cli/progress";
+import {
+  PromptUnavailableError,
+  secret,
+  text,
+} from "@jfalava/ui-effect-cli/prompt";
+import { Style } from "@jfalava/ui-effect-cli/style";
 import { Effect, Redacted, Schema } from "effect";
 
 import {

@@ -36,7 +36,7 @@ import type {
 import { COVERAGE_DIRECTORIES_MAX } from "../path-tags";
 
 const RepositorySchema = RepositoryInputSchema.annotateKey({
-  description: `Repository slug such as owner/name, @namespace/name or group/subgroup/name, at most ${MAX_NAMESPACE_BYTES} UTF-8 bytes. Required for repository operations; call list_repositories first if unsure.`,
+  description: `Repository slug such as owner/name, @namespace/name or group/subgroup/name, at most ${MAX_NAMESPACE_BYTES} UTF-8 bytes.`,
 });
 
 const searchLimit = SearchLimitInputSchema.annotateKey({
@@ -290,7 +290,7 @@ export const MemoryAddArgsInputSchema = Schema.Struct({
       "Canonical memory content. Put commands, paths, keys, and exact identifiers first.",
   }),
   tags: optionalList(
-    'Tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:backend"].',
+    'Tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:auth", "kind:gotcha"].',
   ),
   paths: optionalList(
     'Paths of the files the memory is about, as an array or one comma-separated string, e.g. ["src/auth.ts", "src/routes.ts"]. The repository\'s tag map adds the tags of every prefix that matches; the result lists them in path_tag_matches and the paths that matched nothing in unmatched_paths.',
@@ -381,7 +381,7 @@ export const MemoryUpdateArgsSchema = Schema.Struct({
   }),
   allow_drop: allowDropField,
   tags: optionalList(
-    'Tags that replace the stored tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:backend"]. To change some tags, use add_tags and remove_tags instead.',
+    'Tags that replace the stored tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:auth", "kind:gotcha"]. To change some tags, use add_tags and remove_tags instead.',
   ),
   add_tags: optionalList(
     "Tags to add to the stored tags, as an array or one comma-separated string. Cannot be combined with tags.",
@@ -442,7 +442,7 @@ export const MemorySizeArgsInputSchema = Schema.Struct({
       "Canonical memory content. Put commands, paths, keys, and exact identifiers first.",
   }),
   tags: optionalList(
-    'Tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:backend"].',
+    'Tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:auth", "kind:gotcha"].',
   ),
   context: optionalString.annotateKey({
     description: "Supporting context for the memory.",

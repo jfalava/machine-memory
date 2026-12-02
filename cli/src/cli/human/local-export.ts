@@ -3,8 +3,8 @@ import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { resolve } from "node:path";
 
-import { withProgress } from "@jfalava/ui/cli/progress";
-import { Style } from "@jfalava/ui/cli/style";
+import { withProgress } from "@jfalava/ui-effect-cli/progress";
+import { Style } from "@jfalava/ui-effect-cli/style";
 import {
   decodeRequest,
   MAX_MIGRATION_LINKS,

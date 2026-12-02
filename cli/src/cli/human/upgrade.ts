@@ -1,7 +1,10 @@
-import { createProgress, progressContext } from "@jfalava/ui/cli/progress";
-import type { Progress } from "@jfalava/ui/cli/progress";
-import { Style } from "@jfalava/ui/cli/style";
-import type { Ui } from "@jfalava/ui/cli/style";
+import {
+  createProgress,
+  progressContext,
+} from "@jfalava/ui-effect-cli/progress";
+import type { Progress } from "@jfalava/ui-effect-cli/progress";
+import { Style } from "@jfalava/ui-effect-cli/style";
+import type { Ui } from "@jfalava/ui-effect-cli/style";
 import { Effect } from "effect";
 
 import { VERSION } from "../../constants";

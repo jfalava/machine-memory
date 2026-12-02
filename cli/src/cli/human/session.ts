@@ -1,7 +1,10 @@
-import { Output, TerminalOutput } from "@jfalava/ui/cli/output";
-import { ProgramStatus, withProgramStatus } from "@jfalava/ui/cli/status";
-import { Style } from "@jfalava/ui/cli/style";
-import type { Ui } from "@jfalava/ui/cli/style";
+import { Output, TerminalOutput } from "@jfalava/ui-effect-cli/output";
+import {
+  ProgramStatus,
+  withProgramStatus,
+} from "@jfalava/ui-effect-cli/status";
+import { Style } from "@jfalava/ui-effect-cli/style";
+import type { Ui } from "@jfalava/ui-effect-cli/style";
 import { Effect } from "effect";
 import type { CliOutput } from "effect/cli";
 

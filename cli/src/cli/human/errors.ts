@@ -1,4 +1,4 @@
-import type { Ui } from "@jfalava/ui/cli/style";
+import type { Ui } from "@jfalava/ui-effect-cli/style";
 
 import type { CommandError } from "../../effect/errors";
 import { storedRemoteCredentialsError } from "../human-error";

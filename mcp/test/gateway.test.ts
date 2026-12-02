@@ -119,7 +119,13 @@ const PASS_THROUGH_CASES: ReadonlyArray<
     { limit: 1, offset: 1 },
     {
       repositories: [
-        { slug: "o/r", total: 9, active: 5, deprecated: 2, superseded: 2 },
+        {
+          repository: "o/r",
+          total: 9,
+          active: 5,
+          deprecated: 2,
+          superseded: 2,
+        },
       ],
       count: 1,
       total_count: 3,
@@ -572,6 +578,21 @@ describe("mcp gateway to api product routes", () => {
     ]);
   });
 
+  test("initialize sends the workflow as instructions, with the signed-in owner", async () => {
+    const bindings = { api: stubApi({}, []), apiToken: "test-token" };
+    const signedIn = await linkedClient(bindings, "trusted-internal", "alice");
+    const internal = await linkedClient(bindings);
+    try {
+      expect(signedIn.getInstructions()).toContain("list_repositories");
+      expect(signedIn.getInstructions()).toContain("alice/<name>");
+      expect(internal.getInstructions()).toContain("list_repositories");
+      expect(internal.getInstructions()).not.toContain("signed in");
+    } finally {
+      await signedIn.close();
+      await internal.close();
+    }
+  });
+
   test("memory_get carries all metadata through the encoded API response", async () => {
     const client = await linkedClient({
       api: stubApi(
@@ -675,7 +696,7 @@ describe("mcp gateway to api product routes", () => {
     const add = tools.find((tool) => tool.name === "memory_add");
     expect(JSON.stringify(add?.inputSchema)).toContain("weak match refuses");
     const deleteMany = tools.find((tool) => tool.name === "memory_delete_many");
-    expect(deleteMany?.description).toContain("deletion is permanent");
+    expect(deleteMany?.description).toContain("Permanently deletes");
     expect(tools.filter((tool) => !tool.title)).toEqual([]);
     const hints = Object.fromEntries(
       tools.map((tool) => [

@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 
-import { makeUi } from "@jfalava/ui/cli/style";
+import { makeUi } from "@jfalava/ui-effect-cli/style";
 import { describe, expect, it } from "vitest";
 
 import { renderPretty } from "@/cli/human/pretty";

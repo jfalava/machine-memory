@@ -1,12 +1,12 @@
-import { retainedOutput } from "@jfalava/ui/cli/sanitize";
-import type { Ui } from "@jfalava/ui/cli/style";
+import { retainedOutput } from "@jfalava/ui-effect-cli/sanitize";
+import type { Ui } from "@jfalava/ui-effect-cli/style";
 import {
   compact as compactCell,
   renderKeyValues as keyValueLines,
   renderTable as tableLines,
   titleCase,
   wrapText,
-} from "@jfalava/ui/cli/table";
+} from "@jfalava/ui-effect-cli/table";
 
 import {
   isJsonArray,

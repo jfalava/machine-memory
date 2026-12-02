@@ -1,6 +1,10 @@
-import { writeOutput } from "@jfalava/ui/cli/output";
-import { glyphSetConfig, glyphSets, makeUi } from "@jfalava/ui/cli/style";
-import type { Ui } from "@jfalava/ui/cli/style";
+import { writeOutput } from "@jfalava/ui-effect-cli/output";
+import {
+  glyphSetConfig,
+  glyphSets,
+  makeUi,
+} from "@jfalava/ui-effect-cli/style";
+import type { Ui } from "@jfalava/ui-effect-cli/style";
 import { Config, Effect } from "effect";
 
 /**
