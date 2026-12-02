@@ -5,8 +5,10 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
-    // Integration cases launch several Bun processes while all workspaces test.
-    testTimeout: 15_000,
+    // Integration cases launch up to two dozen Bun processes while all
+    // workspaces test. The slowest takes 8s alone on a 4-core host and passed
+    // 15s on a Workers Builds machine, which reruns the check before deploying.
+    testTimeout: 60_000,
     // Writes record the agent harness they run under; the tests must not
     // depend on which one launched them. A test sets its own to check it.
     env: { MACHINE_MEMORY_AGENT: "" },
