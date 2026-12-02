@@ -593,6 +593,24 @@ describe("mcp gateway to api product routes", () => {
     }
   });
 
+  test("memory_guide returns the initialize instructions, without scopes or an API call", async () => {
+    const seen: SeenCall[] = [];
+    const client = await linkedClient(
+      { api: stubApi({}, seen), apiToken: "test-token" },
+      [],
+      "alice",
+    );
+    try {
+      const result = await client.callTool({ name: "memory_guide" });
+      expect(result.isError).toBeFalsy();
+      expect(firstText(result)).toBe(client.getInstructions());
+      expect(firstText(result)).toContain("alice/<name>");
+      expect(seen).toHaveLength(0);
+    } finally {
+      await client.close();
+    }
+  });
+
   test("memory_get carries all metadata through the encoded API response", async () => {
     const client = await linkedClient({
       api: stubApi(
@@ -678,7 +696,8 @@ describe("mcp gateway to api product routes", () => {
       apiToken: "test-token",
     });
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(Object.keys(PRODUCT_OPERATIONS).length);
+    // Every product route, plus memory_guide.
+    expect(tools).toHaveLength(Object.keys(PRODUCT_OPERATIONS).length + 1);
     expect(tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "memory_doctor",
@@ -726,7 +745,7 @@ describe("mcp gateway to api product routes", () => {
       .filter((tool) => tool.annotations?.readOnlyHint)
       .map((tool) => tool.name)
       .toSorted();
-    expect(readOnly).toHaveLength(14);
+    expect(readOnly).toHaveLength(15);
     expect(readOnly).not.toEqual(
       expect.arrayContaining([
         "memory_add",

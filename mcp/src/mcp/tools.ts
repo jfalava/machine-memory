@@ -183,6 +183,21 @@ export function createMemoryServer(
     );
   }
 
+  // Some clients never show initialize instructions to the model, so the same
+  // text is also a tool.
+  server.registerTool(
+    "memory_guide",
+    {
+      title: "Read the machine-memory guide",
+      description:
+        "Call once before your first machine-memory operation in a task. Returns how to use machine-memory: choosing the repository slug, when to read, how to write records (types, tags, status, certainty, updates) and maintenance. Same text as this server's initialize instructions.",
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    () => ({
+      content: [{ type: "text", text: serverInstructions(authenticatedLogin) }],
+    }),
+  );
+
   register(
     "list_repositories",
     "list-repositories",
@@ -192,7 +207,7 @@ export function createMemoryServer(
   register(
     "memory_query",
     "query",
-    "Searches one repository's memories by text: keyword (full-text), semantic (embeddings) or hybrid, the default. Results do not page; raise limit for more. A status memory past its expiry is left out unless memory_type is status.",
+    "Searches one repository's memories by text: keyword (full-text), semantic (embeddings) or hybrid, the default. Results do not page; raise limit for more. A status memory past its expiry is left out unless memory_type is status. Read memory_guide first.",
   );
 
   register(
@@ -234,7 +249,7 @@ export function createMemoryServer(
   register(
     "memory_suggest",
     "suggest",
-    "Finds memories about file paths, such as the files about to be edited: full-text search over the paths' terms plus memories about the same directories. A result is strong only when the memory names a given path or specific file name. Manifests and lockfiles, such as package.json, are searched by directory only; use memory_query to find a memory about one.",
+    "Finds memories about file paths, such as the files about to be edited: full-text search over the paths' terms plus memories about the same directories. A result is strong only when the memory names a given path or specific file name. Manifests and lockfiles, such as package.json, are searched by directory only; use memory_query to find a memory about one. Read memory_guide first.",
   );
 
   register(
@@ -252,7 +267,7 @@ export function createMemoryServer(
   register(
     "memory_add",
     "add",
-    "Adds a memory. A plain add is refused, with error code duplicate and existing_id, when an active memory already states nearly the same thing. update_id replaces that memory's content instead, keeping the fields you omit. upsert_match finds the target by topic: a strong match is updated, a weak one is refused with candidates. Replacing content is refused when it drops a path, flag or symbol no other active memory mentions; carry it over, or pass allow_drop when it is obsolete. Content, tags and context together are limited to 2,000 UTF-8 bytes.",
+    "Adds a memory. A plain add is refused, with error code duplicate and existing_id, when an active memory already states nearly the same thing. update_id replaces that memory's content instead, keeping the fields you omit. upsert_match finds the target by topic: a strong match is updated, a weak one is refused with candidates. Replacing content is refused when it drops a path, flag or symbol no other active memory mentions; carry it over, or pass allow_drop when it is obsolete. Content, tags and context together are limited to 2,000 UTF-8 bytes. Read memory_guide for the writing conventions first.",
     attributed,
   );
 
