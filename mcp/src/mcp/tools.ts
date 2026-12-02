@@ -87,18 +87,18 @@ function toolAnnotations(route: ProductRoute) {
 
 const TITLES = {
   "list-repositories": "List repositories",
-  query: "Search memories",
+  query: "Search memories (call guide first)",
   get: "Get memories by id",
   history: "List a memory's revisions",
   list: "List memories",
   doctor: "Audit memories",
   stats: "Memory statistics",
   gc: "Preview expired status memories",
-  suggest: "Suggest memories for files",
+  suggest: "Suggest memories for files (call guide first)",
   verify: "Verify a fact against a memory",
   diff: "Diff content against a memory",
   size: "Measure memory size",
-  add: "Add a memory",
+  add: "Add a memory (call guide first)",
   update: "Update a memory",
   restore: "Restore a memory revision",
   deprecate: "Deprecate memories",
@@ -127,7 +127,12 @@ export function createMemoryServer(
   scopes: readonly string[] | "trusted-internal" = "trusted-internal",
 ): McpServer {
   const server = new McpServer(
-    { name: "machine-memory", version: MCP_SERVER_VERSION },
+    {
+      name: "machine-memory",
+      version: MCP_SERVER_VERSION,
+      description:
+        "Durable project knowledge, one namespace per repository. Start with the guide tool: it returns the rules for using the others.",
+    },
     { instructions: serverInstructions(authenticatedLogin) },
   );
 
@@ -184,13 +189,15 @@ export function createMemoryServer(
   }
 
   // Some clients never show initialize instructions to the model, so the same
-  // text is also a tool.
+  // text is also a tool. Amp's code mode lists only a server's first eight
+  // tool names alphabetically and shows titles in search results, so the name
+  // sorts first and the title says to start here.
   server.registerTool(
-    "memory_guide",
+    "guide",
     {
-      title: "Read the machine-memory guide",
+      title: "Start here: how to use machine-memory",
       description:
-        "Call once before your first machine-memory operation in a task. Returns how to use machine-memory: choosing the repository slug, when to read, how to write records (types, tags, status, certainty, updates) and maintenance. Same text as this server's initialize instructions.",
+        "Start here: call once before your first machine-memory operation in a task. Returns the guide to using machine-memory, its rules and conventions: choosing the repository slug, when and how to read, how to write records (types, tags, status, certainty, updates) and maintenance. Same text as this server's initialize instructions.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => ({
@@ -207,7 +214,7 @@ export function createMemoryServer(
   register(
     "memory_query",
     "query",
-    "Searches one repository's memories by text: keyword (full-text), semantic (embeddings) or hybrid, the default. Results do not page; raise limit for more. A status memory past its expiry is left out unless memory_type is status. Read memory_guide first.",
+    "Call guide first in a task. Searches one repository's memories by text: keyword (full-text), semantic (embeddings) or hybrid, the default. Results do not page; raise limit for more. A status memory past its expiry is left out unless memory_type is status.",
   );
 
   register(
@@ -249,7 +256,7 @@ export function createMemoryServer(
   register(
     "memory_suggest",
     "suggest",
-    "Finds memories about file paths, such as the files about to be edited: full-text search over the paths' terms plus memories about the same directories. A result is strong only when the memory names a given path or specific file name. Manifests and lockfiles, such as package.json, are searched by directory only; use memory_query to find a memory about one. Read memory_guide first.",
+    "Call guide first in a task. Finds memories about file paths, such as the files about to be edited: full-text search over the paths' terms plus memories about the same directories. A result is strong only when the memory names a given path or specific file name. Manifests and lockfiles, such as package.json, are searched by directory only; use memory_query to find a memory about one.",
   );
 
   register(
@@ -267,7 +274,7 @@ export function createMemoryServer(
   register(
     "memory_add",
     "add",
-    "Adds a memory. A plain add is refused, with error code duplicate and existing_id, when an active memory already states nearly the same thing. update_id replaces that memory's content instead, keeping the fields you omit. upsert_match finds the target by topic: a strong match is updated, a weak one is refused with candidates. Replacing content is refused when it drops a path, flag or symbol no other active memory mentions; carry it over, or pass allow_drop when it is obsolete. Content, tags and context together are limited to 2,000 UTF-8 bytes. Read memory_guide for the writing conventions first.",
+    "Call guide first in a task for the writing conventions. Adds a memory. A plain add is refused, with error code duplicate and existing_id, when an active memory already states nearly the same thing. update_id replaces that memory's content instead, keeping the fields you omit. upsert_match finds the target by topic: a strong match is updated, a weak one is refused with candidates. Replacing content is refused when it drops a path, flag or symbol no other active memory mentions; carry it over, or pass allow_drop when it is obsolete. Content, tags and context together are limited to 2,000 UTF-8 bytes.",
     attributed,
   );
 
