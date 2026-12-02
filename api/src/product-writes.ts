@@ -61,7 +61,12 @@ import {
   memoryNotFound,
 } from "./api-context";
 import type { ApiContext, ProductHandlers } from "./api-context";
-import { badRequest, conflict, notFound } from "./http-failure";
+import {
+  badRequest,
+  conflict,
+  duplicate as duplicateFailure,
+  notFound,
+} from "./http-failure";
 import { INSERT_SQL, insertParams, writerOf, updateSets } from "./product-api";
 import type { InsertInput } from "./product-api";
 import {
@@ -369,7 +374,10 @@ const createProduct = (
             })),
           );
     if (duplicate !== undefined) {
-      return yield* badRequest(duplicateRefusal(duplicate, ADD_INTENT_HINTS));
+      return yield* duplicateFailure(
+        duplicateRefusal(duplicate, ADD_INTENT_HINTS),
+        duplicate.id,
+      );
     }
     const memory = yield* insertProductRow(ctx, insert);
     const result: MemoryWriteResult = {

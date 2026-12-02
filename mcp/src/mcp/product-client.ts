@@ -17,26 +17,62 @@ export type ApiFetcher = {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
 };
 
-export class ProductApiError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = "ProductApiError";
-    this.status = status;
+/**
+ * Stable codes a script can branch on instead of matching message text.
+ * Tool errors carry one in `_meta["machine-memory/error"].code`.
+ */
+export type ToolErrorCode =
+  | "invalid_request"
+  | "unauthorized"
+  | "insufficient_scope"
+  | "not_found"
+  | "conflict"
+  | "duplicate"
+  | "upstream_error"
+  | "internal_error";
+
+function codeForStatus(status: number): ToolErrorCode {
+  switch (status) {
+    case 400:
+      return "invalid_request";
+    case 401:
+      return "unauthorized";
+    case 403:
+      return "insufficient_scope";
+    case 404:
+      return "not_found";
+    case 409:
+      return "conflict";
+    default:
+      return "upstream_error";
   }
 }
 
-function failureMessage(status: number, body: JsonValue): string {
+export class ProductApiError extends Error {
+  readonly code: ToolErrorCode;
+  /** With code duplicate: the active memory that already states the fact. */
+  readonly existingId: number | undefined;
+  constructor(code: ToolErrorCode, message: string, existingId?: number) {
+    super(message);
+    this.name = "ProductApiError";
+    this.code = code;
+    this.existingId = existingId;
+  }
+}
+
+function failureError(status: number, body: JsonValue): ProductApiError {
   // SAFETY: failure bodies are small JSON objects; decode is total.
   const failure = decodeResponse(ErrorBodySchema, body, "mcp/product");
   if (failure !== undefined) {
-    return failure.error;
+    return failure.code === "duplicate"
+      ? new ProductApiError("duplicate", failure.error, failure.existing_id)
+      : new ProductApiError(codeForStatus(status), failure.error);
   }
   const simple = decodeResponse(SimpleErrorBodySchema, body, "mcp/product");
-  if (simple !== undefined) {
-    return simple.error;
-  }
-  return `API product route returned HTTP ${status}.`;
+  return new ProductApiError(
+    codeForStatus(status),
+    simple?.error ?? `API product route returned HTTP ${status}.`,
+  );
 }
 
 async function readProductBody(response: Response): Promise<JsonValue> {
@@ -47,7 +83,7 @@ async function readProductBody(response: Response): Promise<JsonValue> {
     return JSON.parse(text) as JsonValue;
   } catch {
     throw new ProductApiError(
-      response.status,
+      "upstream_error",
       `API product route returned non-JSON HTTP ${response.status}.`,
     );
   }
@@ -55,8 +91,8 @@ async function readProductBody(response: Response): Promise<JsonValue> {
 
 /**
  * POST a wire-shaped body to an API product route and decode the success
- * envelope. Throws ProductApiError carrying the HTTP status so callers can
- * map 404s to not-found messages and everything else to tool errors.
+ * envelope. Throws ProductApiError with the API's failure message and a code
+ * for its HTTP status; tools return both as a tool error.
  */
 export async function postProduct<R extends ProductRoute>(
   api: ApiFetcher,
@@ -81,7 +117,7 @@ export async function postProduct<R extends ProductRoute>(
     );
   } catch (error) {
     throw new ProductApiError(
-      500,
+      "upstream_error",
       error instanceof Error
         ? `API product route unreachable: ${error.message}`
         : "API product route unreachable.",
@@ -89,15 +125,12 @@ export async function postProduct<R extends ProductRoute>(
   }
   const json = await readProductBody(response);
   if (!response.ok) {
-    throw new ProductApiError(
-      response.status,
-      failureMessage(response.status, json),
-    );
+    throw failureError(response.status, json);
   }
   const success = decodeResponse(operation.response, json, label);
   if (success === undefined) {
     throw new ProductApiError(
-      response.status,
+      "upstream_error",
       "API product route returned an invalid response.",
     );
   }

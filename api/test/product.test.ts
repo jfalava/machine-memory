@@ -1020,6 +1020,10 @@ test("a plain add refuses a near-duplicate and lists only strongly related recor
   };
   const refused = await productError("add", duplicate);
   expect(refused.status).toBe(400);
+  expect(refused).toMatchObject({
+    code: "duplicate",
+    existing_id: first.result.id,
+  });
   expect(refused.error).toBe(
     `Memory #${first.result.id} already states nearly the same thing (text_overlap 0.875, at or above 0.78). Nothing was written. To change that record, repeat the add with update_id ${first.result.id}. If this is a different fact, repeat it with create_new true.`,
   );

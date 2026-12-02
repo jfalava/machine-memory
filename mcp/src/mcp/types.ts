@@ -1,4 +1,4 @@
-import type { ApiFetcher } from "./product-client";
+import type { ApiFetcher, ToolErrorCode } from "./product-client";
 
 /**
  * API-only gateway bindings. The MCP worker holds no D1, Vectorize, or
@@ -19,4 +19,16 @@ export type TextToolResult = {
   readonly content: Array<{ readonly type: "text"; readonly text: string }>;
 };
 
-export type ErrorToolResult = TextToolResult & { readonly isError: true };
+export type StructuredToolResult<T> = TextToolResult & {
+  readonly structuredContent: T;
+};
+
+export type ErrorToolResult = TextToolResult & {
+  readonly isError: true;
+  readonly _meta: {
+    readonly "machine-memory/error": {
+      readonly code: ToolErrorCode;
+      readonly existing_id?: number;
+    };
+  };
+};

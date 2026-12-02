@@ -9,7 +9,7 @@ import type {
   MemoryRow,
   ProductRoute,
 } from "@machine-memory/contract";
-import { Client } from "@modelcontextprotocol/client";
+import { Client, fromJsonSchema } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import * as Schema from "effect/Schema";
 import { describe, expect, test } from "vitest";
@@ -109,7 +109,7 @@ const SIZE = {
 
 const WRITE = { written_to: "o/r", id: 7, memory: FULL_ROW, size: SIZE };
 
-/** [tool, route, MCP arguments, route result the tool returns as [result]]. */
+/** [tool, route, MCP arguments, route result the tool returns as structuredContent]. */
 const PASS_THROUGH_CASES: ReadonlyArray<
   readonly [string, ProductRoute, Readonly<Record<string, JsonValue>>, unknown]
 > = [
@@ -391,6 +391,23 @@ function firstText(result: {
   return block.text;
 }
 
+const ErrorMetaSchema = Schema.Struct({
+  "machine-memory/error": Schema.Struct({
+    code: Schema.String,
+    existing_id: Schema.optionalKey(Schema.Int),
+  }),
+});
+
+function errorMeta(result: { _meta?: object }) {
+  return Schema.decodeUnknownSync(ErrorMetaSchema)(result._meta)[
+    "machine-memory/error"
+  ];
+}
+
+function errorCode(result: { _meta?: object }): string {
+  return errorMeta(result).code;
+}
+
 describe("mcp gateway to api product routes", () => {
   test("pass-through cases cover every product route", () => {
     expect(new Set(PASS_THROUGH_CASES.map(([, route]) => route))).toEqual(
@@ -399,7 +416,7 @@ describe("mcp gateway to api product routes", () => {
   });
 
   test.each(PASS_THROUGH_CASES)(
-    "%s posts to /product/%s with the bearer token and returns [result]",
+    "%s posts to /product/%s with the bearer token and returns the result as structuredContent and [result] as text",
     async (name, route, args, routeResult) => {
       const seen: SeenCall[] = [];
       const client = await linkedClient({
@@ -417,7 +434,18 @@ describe("mcp gateway to api product routes", () => {
       try {
         const result = await client.callTool({ name, arguments: args });
         expect(result.isError).toBeFalsy();
+        expect(result.structuredContent).toEqual(routeResult);
         expect(JSON.parse(firstText(result))).toEqual([routeResult]);
+        // The advertised JSON Schema, which code-mode clients type results
+        // from, accepts the result and is not an empty object schema.
+        const { tools } = await client.listTools();
+        const outputSchema = tools.find(
+          (tool) => tool.name === name,
+        )?.outputSchema;
+        expect(outputSchema?.type).toBe("object");
+        const { validate } = fromJsonSchema(outputSchema ?? {})["~standard"];
+        expect(await validate(routeResult)).not.toHaveProperty("issues");
+        expect(await validate({})).toHaveProperty("issues");
         expect(seen).toHaveLength(1);
         expect(seen[0]?.url).toBe(
           `https://product.internal${productRoutePath(route)}`,
@@ -460,6 +488,7 @@ describe("mcp gateway to api product routes", () => {
       const result = await client.callTool({ name, arguments: args });
       expect(result.isError).toBe(true);
       expect(firstText(result)).toContain("mcp:write required");
+      expect(errorCode(result)).toBe("insufficient_scope");
       expect(seen).toEqual([]);
     } finally {
       await client.close();
@@ -492,6 +521,7 @@ describe("mcp gateway to api product routes", () => {
         const result = await client.callTool({ name, arguments: args });
         expect(result.isError).toBe(true);
         expect(firstText(result)).toContain("mcp:read required");
+        expect(errorCode(result)).toBe("insufficient_scope");
         expect(seen).toEqual([]);
       } finally {
         await client.close();
@@ -593,6 +623,7 @@ describe("mcp gateway to api product routes", () => {
       });
       expect(result.isError).toBe(true);
       expect(firstText(result)).toContain("Memory changed concurrently");
+      expect(errorCode(result)).toBe("conflict");
     } finally {
       await client.close();
     }
@@ -645,6 +676,81 @@ describe("mcp gateway to api product routes", () => {
     expect(JSON.stringify(add?.inputSchema)).toContain("weak match refuses");
     const deleteMany = tools.find((tool) => tool.name === "memory_delete_many");
     expect(deleteMany?.description).toContain("deletion is permanent");
+    expect(tools.filter((tool) => !tool.title)).toEqual([]);
+    const hints = Object.fromEntries(
+      tools.map((tool) => [
+        tool.name,
+        [
+          tool.annotations?.readOnlyHint,
+          tool.annotations?.destructiveHint,
+          tool.annotations?.idempotentHint,
+          tool.annotations?.openWorldHint,
+        ],
+      ]),
+    );
+    // Reads: read-only. Writes: whether they destroy data and whether a
+    // repeat changes anything. No tool reaches outside this server.
+    expect(hints).toMatchObject({
+      memory_query: [true, undefined, undefined, false],
+      memory_size: [true, undefined, undefined, false],
+      tag_map_list: [true, undefined, undefined, false],
+      memory_add: [false, false, false, false],
+      memory_update: [false, true, false, false],
+      memory_deprecate: [false, false, true, false],
+      memory_delete: [false, true, true, false],
+      memory_delete_many: [false, true, true, false],
+      tag_map_set: [false, true, true, false],
+    });
+    const readOnly = tools
+      .filter((tool) => tool.annotations?.readOnlyHint)
+      .map((tool) => tool.name)
+      .toSorted();
+    expect(readOnly).toHaveLength(14);
+    expect(readOnly).not.toEqual(
+      expect.arrayContaining([
+        "memory_add",
+        "memory_restore",
+        "tag_map_delete",
+      ]),
+    );
+  });
+
+  test("list inputs accept arrays and reach the API as comma-separated strings", async () => {
+    const seen: SeenCall[] = [];
+    const client = await linkedClient({
+      api: stubApi({}, seen),
+      apiToken: "test-token",
+    });
+    try {
+      await client.callTool({
+        name: "memory_suggest",
+        arguments: { repository: "o/r", files: ["src/a.ts", "src/b.ts"] },
+      });
+      await client.callTool({
+        name: "memory_update",
+        arguments: {
+          repository: "o/r",
+          id: 7,
+          add_tags: ["area:cli", "kind:x"],
+        },
+      });
+      const empty = await client.callTool({
+        name: "tag_map_set",
+        arguments: { repository: "o/r", path_prefix: "src", tags: [] },
+      });
+      expect(empty.isError).toBe(true);
+    } finally {
+      await client.close();
+    }
+    expect(seen.map((call) => call.body)).toEqual([
+      { repository: "o/r", files: "src/a.ts,src/b.ts" },
+      {
+        repository: "o/r",
+        id: 7,
+        add_tags: "area:cli,kind:x",
+        source_agent: "mcp",
+      },
+    ]);
   });
 
   test("the route selects its response schema and rejects a different operation result", async () => {
@@ -691,9 +797,10 @@ describe("mcp gateway to api product routes", () => {
     });
     expect(result.isError).toBe(true);
     expect(firstText(result)).toBe(guidance);
+    expect(errorCode(result)).toBe("invalid_request");
   });
 
-  test("memory_verify maps 404 to a plain not-found message", async () => {
+  test("memory_verify maps 404 to a not-found tool error", async () => {
     const seen: SeenCall[] = [];
     const client = await linkedClient({
       api: stubApi(
@@ -714,8 +821,11 @@ describe("mcp gateway to api product routes", () => {
       name: "memory_verify",
       arguments: { repository: "o/r", id: 9, fact: "fact" },
     });
-    expect(result.isError).toBeFalsy();
-    expect(firstText(result)).toContain("No memory found with id 9");
+    expect(result.isError).toBe(true);
+    expect(firstText(result)).toBe(
+      "No memory found with id 9 in repository 'o/r'.",
+    );
+    expect(errorCode(result)).toBe("not_found");
   });
 
   test("memory_add maps 400 upsert refusal to a tool error", async () => {
@@ -746,9 +856,43 @@ describe("mcp gateway to api product routes", () => {
     });
     expect(result.isError).toBe(true);
     expect(firstText(result)).toContain("strongly enough to update");
+    expect(errorMeta(result)).toEqual({ code: "invalid_request" });
   });
 
-  test("memory_size surfaces over-budget as a tool error with the report", async () => {
+  test("memory_add passes a duplicate refusal on with the existing memory's id", async () => {
+    const message =
+      "Memory #7 already states nearly the same thing (text_overlap 0.875, at or above 0.78). Nothing was written.";
+    const client = await linkedClient({
+      api: stubApi(
+        {
+          "/product/add": {
+            status: 400,
+            body: {
+              ok: false,
+              error: message,
+              code: "duplicate",
+              existing_id: 7,
+            },
+          },
+        },
+        [],
+      ),
+      apiToken: "test-token",
+    });
+    try {
+      const result = await client.callTool({
+        name: "memory_add",
+        arguments: { repository: "o/r", content: "deploy with bun" },
+      });
+      expect(result.isError).toBe(true);
+      expect(firstText(result)).toBe(message);
+      expect(errorMeta(result)).toEqual({ code: "duplicate", existing_id: 7 });
+    } finally {
+      await client.close();
+    }
+  });
+
+  test("memory_size returns an over-budget report as a result, not an error", async () => {
     const size = {
       ...SIZE,
       bytes: 2088,
@@ -774,7 +918,8 @@ describe("mcp gateway to api product routes", () => {
       name: "memory_size",
       arguments: { repository: "o/r", content: "x".repeat(600) },
     });
-    expect(result.isError).toBe(true);
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ size });
     expect(JSON.parse(firstText(result))).toEqual([{ size }]);
   });
 
@@ -793,6 +938,7 @@ describe("mcp gateway to api product routes", () => {
     });
     expect(result.isError).toBe(true);
     expect(firstText(result)).toContain("Unauthorized");
+    expect(errorCode(result)).toBe("unauthorized");
   });
 
   test("non-JSON api body maps to a tool error", async () => {
@@ -816,5 +962,6 @@ describe("mcp gateway to api product routes", () => {
     });
     expect(result.isError).toBe(true);
     expect(firstText(result)).toContain("non-JSON");
+    expect(errorCode(result)).toBe("upstream_error");
   });
 });

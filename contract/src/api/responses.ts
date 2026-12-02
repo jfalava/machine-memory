@@ -2,10 +2,17 @@ import { Schema } from "effect";
 
 import { MIGRATION_ITEM_STATUSES } from "../literals";
 
-/** Shared failure body for API routes (and clients). */
+/**
+ * Shared failure body for API routes (and clients). `code` marks a failure a
+ * caller can act on without reading `error`: `duplicate` is an add refused
+ * because the active memory `existing_id` already states nearly the same
+ * thing, which is also what a retried add that already succeeded gets.
+ */
 export const ErrorBodySchema = Schema.Struct({
   ok: Schema.Literal(false),
   error: Schema.String,
+  code: Schema.optionalKey(Schema.Literal("duplicate")),
+  existing_id: Schema.optionalKey(Schema.Int),
 });
 export type ErrorBody = typeof ErrorBodySchema.Type;
 

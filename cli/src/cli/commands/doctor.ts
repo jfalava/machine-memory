@@ -2,11 +2,13 @@ import {
   analyzeMemoryDoctor,
   DEFAULT_STATUS_EXPIRY_DAYS,
   INFORMATIONAL_DOCTOR_KINDS,
-  jsonString,
   sqliteDateToMs,
   unindexedIdsQuery,
 } from "@machine-memory/contract";
-import type { MemoryDoctorFinding } from "@machine-memory/contract";
+import type {
+  MemoryDoctorFinding,
+  MemoryDoctorFindingKind,
+} from "@machine-memory/contract";
 import { Effect, Schema } from "effect";
 
 import { getFlagValue, printJson, usageError } from "../../cli-utils";
@@ -42,7 +44,7 @@ const FINDING_GROUPS = {
   malformed_refs: "malformed_refs",
   verified_without_evidence: "verified_without_evidence",
   gotcha_overlap: "gotcha_overlaps",
-} as const;
+} as const satisfies Record<MemoryDoctorFindingKind, string>;
 type FindingKind = keyof typeof FINDING_GROUPS;
 type FindingGroup = (typeof FINDING_GROUPS)[FindingKind];
 
@@ -54,48 +56,36 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`;
 }
 
-type CommandInput = { finding: MemoryDoctorFinding; update: string };
-
-/** Ready-to-review CLI commands for the findings that have a mechanical fix. */
-const SUGGESTED_COMMANDS = {
-  exact_duplicate: ({ finding }) =>
-    `machine-memory delete ${finding.ids.slice(1).join(",")}`,
-  near_duplicate: ({ finding }) =>
-    `machine-memory deprecate ${finding.ids[1]} --superseded-by ${finding.ids[0]}`,
-  stale_status_overlap: ({ finding }) =>
-    `machine-memory deprecate ${finding.ids[0]} --superseded-by ${finding.ids[1]}`,
-  expired_status: ({ finding }) => `machine-memory deprecate ${finding.ids[0]}`,
-  status_missing_expiry: ({ update }) =>
-    `${update} --expires-after-days ${DEFAULT_STATUS_EXPIRY_DAYS}`,
-  transient_non_status: ({ update }) =>
-    `${update} --type status --expires-after-days ${DEFAULT_STATUS_EXPIRY_DAYS}`,
-  status_looks_decision: ({ update }) =>
-    `${update} --type decision --expires-after-days null`,
-  empty_tags: ({ update }) => `${update} --tags "<tag1,tag2>"`,
-  invalid_tags: ({ finding, update }) =>
-    `${update} --tags ${shellQuote(jsonString(finding.details.normalized_tags) ?? "")}`,
-  taxonomy_mismatch: ({ finding, update }) =>
-    `${update} --tags ${shellQuote(jsonString(finding.details.suggested_tags) ?? "")}`,
-  malformed_refs: ({ finding, update }) =>
-    `${update} --refs ${shellQuote(JSON.stringify(finding.details.suggested_refs ?? []))}`,
-} satisfies Partial<Record<FindingKind, (input: CommandInput) => string>>;
-
-type CommandKind = keyof typeof SUGGESTED_COMMANDS;
-
-function hasSuggestedCommand(kind: FindingKind): kind is CommandKind {
-  return Object.hasOwn(SUGGESTED_COMMANDS, kind);
-}
-
-function suggestedCommand(
-  kind: FindingKind,
-  finding: MemoryDoctorFinding,
-): string | undefined {
-  if (!hasSuggestedCommand(kind)) {
-    return undefined;
-  }
-  const build: (input: CommandInput) => string = SUGGESTED_COMMANDS[kind];
+/** A ready-to-review CLI command for a finding that has a mechanical fix. */
+function suggestedCommand(finding: MemoryDoctorFinding): string | undefined {
   // update changes only the named fields when it is given no content.
-  return build({ finding, update: `machine-memory update ${finding.ids[0]}` });
+  const update = `machine-memory update ${finding.ids[0]}`;
+  switch (finding.kind) {
+    case "exact_duplicate":
+      return `machine-memory delete ${finding.ids.slice(1).join(",")}`;
+    case "near_duplicate":
+      return `machine-memory deprecate ${finding.ids[1]} --superseded-by ${finding.ids[0]}`;
+    case "stale_status_overlap":
+      return `machine-memory deprecate ${finding.ids[0]} --superseded-by ${finding.ids[1]}`;
+    case "expired_status":
+      return `machine-memory deprecate ${finding.ids[0]}`;
+    case "status_missing_expiry":
+      return `${update} --expires-after-days ${DEFAULT_STATUS_EXPIRY_DAYS}`;
+    case "transient_non_status":
+      return `${update} --type status --expires-after-days ${DEFAULT_STATUS_EXPIRY_DAYS}`;
+    case "status_looks_decision":
+      return `${update} --type decision --expires-after-days null`;
+    case "empty_tags":
+      return `${update} --tags "<tag1,tag2>"`;
+    case "invalid_tags":
+      return `${update} --tags ${shellQuote(finding.details.normalized_tags)}`;
+    case "taxonomy_mismatch":
+      return `${update} --tags ${shellQuote(finding.details.suggested_tags)}`;
+    case "malformed_refs":
+      return `${update} --refs ${shellQuote(JSON.stringify(finding.details.suggested_refs))}`;
+    default:
+      return undefined;
+  }
 }
 
 function outputFinding(
@@ -207,7 +197,7 @@ function groupFindings(findings: readonly MemoryDoctorFinding[]) {
       continue;
     }
     const group = FINDING_GROUPS[finding.kind];
-    const command = suggestedCommand(finding.kind, finding);
+    const command = suggestedCommand(finding);
     groups.get(group)?.push(outputFinding(finding, command));
     if (command !== undefined) {
       commandsByGroup.get(group)?.push(command);

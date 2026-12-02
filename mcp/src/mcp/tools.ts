@@ -11,15 +11,10 @@ import {
   postProduct as postProductRequest,
   ProductApiError,
 } from "./product-client";
-import { mcpInputSchema } from "./schema-bridge";
-import { errorResult, textMessage, textResult } from "./text";
+import { mcpSchema } from "./schema-bridge";
+import { errorResult, structuredResult } from "./text";
 import { MCP_SCOPES } from "./types";
-import type {
-  ErrorToolResult,
-  McpBindings,
-  McpScope,
-  TextToolResult,
-} from "./types";
+import type { McpBindings, McpScope } from "./types";
 
 /** Same version as the monorepo CLI / package.json (not a separate MCP protocol number). */
 const MCP_SERVER_VERSION: string = pkg.version;
@@ -52,24 +47,75 @@ const REQUIRED_SCOPES = {
   "delete-many": write,
 } satisfies Record<ProductRoute, McpScope>;
 
-type ToolResult = TextToolResult | ErrorToolResult;
+type WriteRoute = {
+  [R in ProductRoute]: (typeof REQUIRED_SCOPES)[R] extends typeof write
+    ? R
+    : never;
+}[ProductRoute];
 
 /**
- * Map a product-route failure onto the MCP read-tool contract: the API's
- * 404 not-found messages pass through as plain text; everything else is a
- * tool error.
+ * Hints for clients that gate or retry writes. destructiveHint: the write can
+ * remove or overwrite stored data (history keeps updated content). Idempotent:
+ * repeating the same call has no further effect.
  */
-function notFoundOrError(cause: unknown): ToolResult {
-  if (cause instanceof ProductApiError && cause.status === 404) {
-    return textMessage(cause.message);
-  }
-  return errorResult(cause);
+const WRITE_HINTS = {
+  add: { destructiveHint: false, idempotentHint: false },
+  update: { destructiveHint: true, idempotentHint: false },
+  // A repeat carries a stale expected_update_count and is refused.
+  restore: { destructiveHint: true, idempotentHint: true },
+  deprecate: { destructiveHint: false, idempotentHint: true },
+  delete: { destructiveHint: true, idempotentHint: true },
+  "delete-many": { destructiveHint: true, idempotentHint: true },
+  "tag-map-set": { destructiveHint: true, idempotentHint: true },
+  "tag-map-delete": { destructiveHint: true, idempotentHint: true },
+} satisfies Record<
+  WriteRoute,
+  { readonly destructiveHint: boolean; readonly idempotentHint: boolean }
+>;
+
+function isWriteRoute(route: ProductRoute): route is WriteRoute {
+  return REQUIRED_SCOPES[route] === write;
 }
+
+/** Every tool reaches only this server's own API, never the open world. */
+function toolAnnotations(route: ProductRoute) {
+  return isWriteRoute(route)
+    ? { readOnlyHint: false, ...WRITE_HINTS[route], openWorldHint: false }
+    : { readOnlyHint: true, openWorldHint: false };
+}
+
+const TITLES = {
+  "list-repositories": "List repositories",
+  query: "Search memories",
+  get: "Get memories by id",
+  history: "List a memory's revisions",
+  list: "List memories",
+  doctor: "Audit memories",
+  stats: "Memory statistics",
+  gc: "Preview expired status memories",
+  suggest: "Suggest memories for files",
+  verify: "Verify a fact against a memory",
+  diff: "Diff content against a memory",
+  size: "Measure memory size",
+  add: "Add a memory",
+  update: "Update a memory",
+  restore: "Restore a memory revision",
+  deprecate: "Deprecate memories",
+  delete: "Delete a memory",
+  "delete-many": "Delete memories",
+  "tag-map-list": "List the tag map",
+  "tag-map-set": "Set tag map prefix",
+  "tag-map-delete": "Delete tag map prefix",
+  coverage: "Find uncovered directories",
+} satisfies Record<ProductRoute, string>;
 
 /**
  * API-only gateway: every tool POSTs its (already MCP-validated) args to
  * the matching API `/product/*` route and returns the unwrapped contract
- * success result. D1/Vectorize/AI live only in the API worker.
+ * success result as structuredContent, described by the tool's outputSchema.
+ * Every API failure, 404 included, is a tool error: the SDK rejects a
+ * non-error result whose structuredContent does not match the outputSchema.
+ * D1/Vectorize/AI live only in the API worker.
  * Direct internal callers are trusted by default. Public OAuth entrypoints
  * MUST supply the effective token scopes, including an empty array.
  */
@@ -93,7 +139,7 @@ export function createMemoryServer(
     const required = REQUIRED_SCOPES[route];
     if (scopes !== "trusted-internal" && !scopes.includes(required)) {
       throw new ProductApiError(
-        403,
+        "insufficient_scope",
         `Insufficient scope: ${required} required.`,
       );
     }
@@ -108,26 +154,29 @@ export function createMemoryServer(
     return { ...args, source_agent: args.source_agent?.trim() || writer };
   }
 
-  /** Register a tool that returns the product route's result as `[result]`. */
+  /** Register a tool that returns the product route's result as structuredContent. */
   function register<R extends ProductRoute>(
     name: string,
     route: R,
     description: string,
-    onError: (cause: unknown) => ToolResult = errorResult,
     prepare: (args: ProductRequest<R>) => ProductRequest<R> = (args) => args,
   ): void {
+    const operation = PRODUCT_OPERATIONS[route];
     server.registerTool(
       name,
       {
+        title: TITLES[route],
         description,
-        inputSchema: mcpInputSchema(PRODUCT_OPERATIONS[route].request),
+        inputSchema: mcpSchema(operation.request),
+        outputSchema: mcpSchema(operation.response.fields.result),
+        annotations: toolAnnotations(route),
       },
       async (args: ProductRequest<R>) => {
         try {
-          const success = await postProduct(route, prepare(args));
-          return textResult([success.result]);
+          const { result } = await postProduct(route, prepare(args));
+          return structuredResult(result);
         } catch (error) {
-          return onError(error);
+          return errorResult(error);
         }
       },
     );
@@ -140,25 +189,25 @@ export function createMemoryServer(
   register(
     "list_repositories",
     "list-repositories",
-    "List repository slugs (owner/name) with total, active, deprecated, and superseded counts. The response includes pagination metadata; use offset while has_more is true. Call this before any mutating tool when you are not certain which repository slug to use. Reads can proceed loosely — a wrong slug returns empty results and nothing is lost. Writes against a wrong slug corrupt data, so always confirm the slug first.",
+    "List repository slugs (owner/name) with their memory counts. Page with offset while has_more is true. Call this before any mutating tool when you are not certain which repository slug to use. Reads can proceed loosely — a wrong slug returns empty results and nothing is lost. Writes against a wrong slug corrupt data, so always confirm the slug first.",
   );
 
   register(
     "memory_query",
     "query",
-    "Search project memories. Use this to recall facts, decisions, conventions, gotchas, and references recorded for a repository. Supports keyword (full-text), semantic (embedding-based), and hybrid search. Returns { repository, count, no_strong_match, results }; each result has an absolute match_strength (strong, weak, none), the query identifiers it matched exactly, and matched_terms with matched_in, the fields that hold them. Scores only rank within one response: when no_strong_match is true, treat results as loosely related candidates. A status memory past its expiry is left out unless memory_type is status; memory_list and memory_get still return it. This is a read-only tool — a wrong repository slug returns empty results; nothing is lost.",
+    "Search project memories. Use this to recall facts, decisions, conventions, gotchas, and references recorded for a repository. Supports keyword (full-text), semantic (embedding-based), and hybrid search. Each result has an absolute match_strength; score only ranks within one response. When no_strong_match is true, treat the results as loosely related candidates. For more results raise limit (up to 50); results do not page. A status memory past its expiry is left out unless memory_type is status; memory_list and memory_get still return it. This is a read-only tool — a wrong repository slug returns empty results; nothing is lost.",
   );
 
   register(
     "memory_get",
     "get",
-    "Fetch one to 100 memories in full by their numeric ids, such as ids [12, 40]. Returns { repository, count, results }, with results in the order the ids were given. An id the repository does not hold is listed in missing_ids instead of failing the call, and found_elsewhere names the repository that does hold it, so a wrong repository slug shows up as count 0. This is a read-only tool.",
+    "Fetch one to 100 memories in full by their numeric ids, such as ids [12, 40]. Results come in the order the ids were given. An id the repository does not hold is listed in missing_ids instead of failing the call, and found_elsewhere names the repository that does hold it, so a wrong repository slug shows up as count 0. This is a read-only tool.",
   );
 
   register(
     "memory_list",
     "list",
-    "List memories for a repository, optionally filtered by status, memory type, certainty, or tags. Returns { repository, count, total_count, offset, limit, has_more, results }; increase offset until has_more is false to inspect every match. This is a read-only tool — a wrong repository slug returns an empty list; nothing is lost.",
+    "List memories for a repository, optionally filtered by status, memory type, certainty, or tags. Increase offset until has_more is false to see every match. This is a read-only tool — a wrong repository slug returns an empty list; nothing is lost.",
   );
 
   register(
@@ -170,13 +219,13 @@ export function createMemoryServer(
   register(
     "memory_doctor",
     "doctor",
-    "Audit active memories in one repository for exact and near duplicates, a status superseded by a newer status on the same topic tag (stale_status_overlap), missing status expiry, status records past their expiry (expired_status: update or deprecate them), type-boundary problems, tag taxonomy issues, malformed refs, verified records without evidence (verified_without_evidence: legacy rows to review, not bulk-fix), and gotchas naming the same identifiers (gotcha_overlap: consolidate the shared workaround). Two kinds are informational and need no fix on their own: canonical_thread_overlap (several records on one topic) and similar_tags (tags such as topic:og and topic:og-image that may name one topic). counts_by_kind gives the size of each kind. unindexed counts the active records semantic search cannot find because their vector predates the current index; the CLI command reindex --unindexed queues them. This is read-only. Review every finding semantically before applying memory_deprecate or memory_update.",
+    "Audit active memories in one repository for exact and near duplicates, a status superseded by a newer status on the same topic tag (stale_status_overlap), missing status expiry, status records past their expiry (expired_status: update or deprecate them), type-boundary problems, tag taxonomy issues, malformed refs, verified records without evidence (verified_without_evidence: legacy rows to review, not bulk-fix), and gotchas naming the same identifiers (gotcha_overlap: consolidate the shared workaround). Two kinds are informational and need no fix on their own: canonical_thread_overlap (several records on one topic) and similar_tags (tags such as topic:og and topic:og-image that may name one topic). The CLI command reindex --unindexed queues the records counted in unindexed. This is read-only. Review every finding semantically before applying memory_deprecate or memory_update.",
   );
 
   register(
     "memory_stats",
     "stats",
-    "Summarize one repository's memory health and distribution: status, type, certainty, tags, oldest record, stale records, and untagged records. The index field reports the semantic index: records pending (written, not indexed yet), retrying (last index write failed and will be tried again), and parked (cannot be indexed until the record changes), plus failures grouped by error, and unindexed (active records whose vector predates the current index; the CLI command reindex --unindexed queues them); semantic search can miss records until all four are 0. This is read-only; a wrong repository slug returns zero counts.",
+    "Summarize one repository's memory health and distribution: status, type, certainty, tags, oldest record, stale records, and untagged records. index reports the semantic index: pending (written, not indexed yet), retrying (will be tried again), parked (cannot be indexed until the record changes) and unindexed (vector predates the current index; the CLI command reindex --unindexed queues them). Semantic search can miss records until all four are 0. This is read-only; a wrong repository slug returns zero counts.",
   );
 
   register(
@@ -195,21 +244,18 @@ export function createMemoryServer(
     "memory_verify",
     "verify",
     "Verify an inferred fact against a stored memory using term similarity (Jaccard) plus a negation check: returns consistent or conflict with a similarity score. Re-read the memory with memory_get first when the inference may conflict.",
-    notFoundOrError,
   );
 
   register(
     "memory_diff",
     "diff",
     "Diff proposed new content against a stored memory: returns whether the proposal conflicts plus similarity, added/removed terms, and dropped: identifiers and sentences of the stored content that the proposal no longer carries. Use this before memory_update when wording must change and the inference may conflict.",
-    notFoundOrError,
   );
 
   register(
     "memory_add",
     "add",
     `⚠️ WRITE OPERATION — a wrong repository slug will write to the wrong namespace. There is no default: repository is always required and must be an exact owner/name slug. Call list_repositories first if you are not certain.${ownerHint} Use this to record facts, decisions, conventions, gotchas, preferences, constraints, references, or status snapshots so future agent sessions can recall them. A plain add is refused when an active memory already states nearly the same thing; the error names that memory. To restate an existing memory, pass update_id with its id: the content is replaced and the fields you omit keep their stored values. When you have read the existing memories and this is a different fact, pass create_new true. Pass paths with the files the memory is about to add the tags of the repository's tag map (tag_map_list shows it); the result lists them in path_tag_matches. upsert_match resolves the target by topic instead: a strong match is updated in place (echoes mode and upsert_match), and a weak match is refused with up to three candidates, each with rank_score, text_overlap and shared_identifiers. Replacing content is refused when it drops a path, flag or symbol that no other active memory mentions; carry the detail over, or pass allow_drop true when it is obsolete. A new memory echoes related, the active memories that strongly match it, when there are any. certainty verified requires a non-empty evidence array naming what was established (user_requirement, observed_implementation, verified_mechanism, tested_behavior); record remaining limits in validation_gaps. evidence and validation_gaps are not embedded. Refuses a memory whose content, tags and context together exceed 2,000 UTF-8 bytes; call memory_size to preflight.`,
-    errorResult,
     attributed,
   );
 
@@ -217,7 +263,6 @@ export function createMemoryServer(
     "memory_update",
     "update",
     `⚠️ WRITE OPERATION — a wrong repository slug will return not-found rather than silently corrupt data (the WHERE clause scopes by repository AND id). There is no default: repository is always required. Call list_repositories first if unsure.${ownerHint} Target by id, or by match (resolves the best active full-text match first; echoes it as matched). Only provided fields change, so omit content to change only metadata. content replaces the whole stored content; the update is refused when it drops a path, flag or symbol that no other active memory mentions, or shares almost nothing with the stored content. The error names what would be lost: carry it over, add a new memory instead when this is a different fact, or pass allow_drop true when the detail is obsolete. A content or status change returns dropped (identifiers and sentences the new content lost) and review_candidates (other active records that cite this memory or share at least two of its changed names). Restore what was dropped by mistake, then read each candidate and update or deprecate it only when it relies on what changed. To change some tags or gaps, use add_tags, remove_tags, add_validation_gaps and remove_validation_gaps; tags, evidence and validation_gaps replace the stored values when given ([] clears). Setting certainty verified, or clearing evidence on a verified record, requires a non-empty evidence array. Commits the row and queues vector indexing together; semantic search catches up asynchronously. Refuses an active memory whose resulting content, tags and context together exceed 2,000 UTF-8 bytes; call memory_size to preflight.`,
-    notFoundOrError,
     attributed,
   );
 
@@ -225,7 +270,6 @@ export function createMemoryServer(
     "memory_deprecate",
     "deprecate",
     `⚠️ WRITE OPERATION — marks one to 100 explicit ids deprecated, or superseded_by when a canonical replacement id is supplied. There is no default: repository is always required. Call list_repositories first if unsure.${ownerHint} This preserves audit history and re-syncs each changed vector. Returns review_candidates when other active records cite a retired memory or share at least two of its names; read each one and update or deprecate it only when it relies on the retired premise. Prefer this over permanent deletion for obsolete or replaced memories.`,
-    errorResult,
     attributed,
   );
 
@@ -233,26 +277,12 @@ export function createMemoryServer(
     "memory_restore",
     "restore",
     `⚠️ WRITE OPERATION — restores one complete historical snapshot in place, preserving the memory id and re-queueing its current vector. Call memory_history first, then pass its revision_id and the current_update_count. A stale count returns a conflict instead of overwriting a newer update.${ownerHint}`,
-    notFoundOrError,
   );
 
-  server.registerTool(
+  register(
     "memory_size",
-    {
-      description:
-        "Measures a prospective memory against the 2,000-byte limit without writing. The limit counts the UTF-8 bytes of content, tags, and context together. Returns bytes, remaining_bytes, over_by_bytes, and the bytes each field uses; an over-limit report comes back as a tool error. memory_add and memory_update refuse a memory over the limit, so call this first when the content may be long.",
-      inputSchema: mcpInputSchema(PRODUCT_OPERATIONS.size.request),
-    },
-    async (args: ProductRequest<"size">) => {
-      try {
-        const { size } = (await postProduct("size", args)).result;
-        return size.within_budget
-          ? textResult([{ size }])
-          : { ...textResult([{ size }]), isError: true as const };
-      } catch (error) {
-        return errorResult(error);
-      }
-    },
+    "size",
+    "Measures a prospective memory against the 2,000-byte limit without writing. The limit counts the UTF-8 bytes of content, tags, and context together. within_budget is false when the memory is over the limit, and over_by_bytes says how many bytes to remove. memory_add and memory_update refuse a memory over the limit, so call this first when the content may be long.",
   );
 
   register(
@@ -264,7 +294,7 @@ export function createMemoryServer(
   register(
     "memory_delete_many",
     "delete-many",
-    `⚠️ WRITE OPERATION — bulk deletion is permanent. Deletes one to 100 explicit ids from exactly one repository; there is no default and repository is always required. Call list_repositories first if unsure.${ownerHint} The response echoes deleted_from, deleted_ids, and not_found. Also removes vector embeddings. Prefer memory_deprecate when audit history should remain.`,
+    `⚠️ WRITE OPERATION — bulk deletion is permanent. Deletes one to 100 explicit ids from exactly one repository; there is no default and repository is always required. Call list_repositories first if unsure.${ownerHint} Also removes vector embeddings. Prefer memory_deprecate when audit history should remain.`,
   );
 
   register(
@@ -282,13 +312,13 @@ export function createMemoryServer(
   register(
     "tag_map_delete",
     "tag-map-delete",
-    "⚠️ WRITE OPERATION — removes one path prefix from the repository's tag map. The response reports status deleted, or not_found when the map has no such prefix. Memories tagged through the prefix keep their tags.",
+    "⚠️ WRITE OPERATION — removes one path prefix from the repository's tag map. Memories tagged through the prefix keep their tags.",
   );
 
   register(
     "memory_coverage",
     "coverage",
-    "Find directories that no active memory is about. Pass the directory paths of the checkout, relative to the repository root. A memory is about a directory when its content, context or refs name a path in it (src/cli/app.ts covers src/ and src/cli/, not src/cli/commands/), or when it carries a tag the tag map gives to the directory or to a prefix inside it. A tag covers nothing without a tag map entry. Returns uncovered_paths, covered_paths (the number of active memories per covered directory) and tag_distribution (the number per tag). An uncovered directory is a place to look, not a defect: many directories need no memory. This is read-only.",
+    "Find directories that no active memory is about. Pass the directory paths of the checkout, relative to the repository root. A memory is about a directory when its content, context or refs name a path in it (src/cli/app.ts covers src/ and src/cli/, not src/cli/commands/), or when it carries a tag the tag map gives to the directory or to a prefix inside it. A tag covers nothing without a tag map entry. An uncovered directory is a place to look, not a defect: many directories need no memory. This is read-only.",
   );
 
   return server;
