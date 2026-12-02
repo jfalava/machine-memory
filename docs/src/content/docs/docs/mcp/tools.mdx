@@ -16,7 +16,7 @@ After [enabling MCP](/docs/mcp/enable) and connecting a client to `/mcp`, these 
 | Maintain | `memory_doctor`, `memory_stats`, `memory_gc`, `memory_coverage`                                                                             | Empty report; nothing lost              |
 | Check    | `memory_verify`, `memory_diff`                                                                                                              | Not-found tool error; nothing lost      |
 | Measure  | `memory_size`                                                                                                                               | N/A (no repository)                     |
-| Discover | `list_repositories`, `memory_guide`                                                                                                         | N/A                                     |
+| Discover | `guide`, `list_repositories`                                                                                                                | N/A                                     |
 | Write    | `memory_add`, `memory_update`, `memory_restore`, `memory_deprecate`, `memory_delete`, `memory_delete_many`, `tag_map_set`, `tag_map_delete` | Required exact `owner/name`; no default |
 
 Call `list_repositories` before writes when the slug is not certain. Derive `owner/name` from `git remote get-url origin` when it matches a known entry.
@@ -25,7 +25,7 @@ Call `list_repositories` before writes when the slug is not certain. Derive `own
 
 | Tool                 | Purpose                                                                           |
 | -------------------- | --------------------------------------------------------------------------------- |
-| `memory_guide`       | The server instructions as a tool, for clients that do not show them to the model |
+| `guide`              | The server instructions as a tool, for clients that do not show them to the model |
 | `list_repositories`  | List repositories with total, active, deprecated, and superseded counts           |
 | `memory_suggest`     | File-scoped lookup: FTS over path terms + directory neighborhood                  |
 | `memory_query`       | Keyword, semantic, or hybrid search with filters                                  |
@@ -221,5 +221,7 @@ Successful writes echo scope so a wrong namespace is obvious in the transcript:
 ## Agent instructions
 
 The server sends agents its workflow and writing conventions as the MCP `instructions` on initialize, so every client gets them without setup: which repository slug to use, when to scan with `memory_suggest` or `memory_query`, how to tag (`area:`, `topic:` and `kind:<memory_type>`), when a fact is a `status` record, what `certainty: verified` needs, when to update or supersede instead of adding, and which maintenance tools only report. When the client is signed in, they name the GitHub user as the likely slug owner. The tool descriptions cover each tool's own contract, and the output schemas describe the result fields.
+
+Some clients, such as Amp, do not show `instructions` to the model, so the `guide` tool returns the same text. Its name sorts first, because Amp's code mode names only the first eight tools of a server, alphabetically. Its title starts with "Start here", the titles of `memory_suggest`, `memory_query` and `memory_add` end with "(call guide first)", and the server's `serverInfo.description` points to it too.
 
 [Init](/docs/mcp/init) installs the repository-side block in `AGENTS.md`.
