@@ -25,7 +25,7 @@ Call `list_repositories` before writes when the slug is not certain. Derive `own
 
 | Tool                 | Purpose                                                                       |
 | -------------------- | ----------------------------------------------------------------------------- |
-| `list_repositories`  | List slugs with total, active, deprecated, and superseded counts              |
+| `list_repositories`  | List repositories with total, active, deprecated, and superseded counts       |
 | `memory_suggest`     | File-scoped lookup: FTS over path terms + directory neighborhood              |
 | `memory_query`       | Keyword, semantic, or hybrid search with filters                              |
 | `memory_get`         | Fetch up to 100 memories in full by numeric `ids`; misses are `missing_ids`   |
@@ -68,7 +68,7 @@ user as `mcp:<login>`.
 
 ### Pagination and repository counts
 
-`memory_list` and `list_repositories` return `count`, `total_count`, `offset`, `limit`, and `has_more`. Continue with `offset + count` while `has_more` is true. `list_repositories` entries include `slug`, `total`, `active`, `deprecated`, and `superseded`, so a cleanup can be scoped without blind per-repository queries.
+`memory_list` and `list_repositories` return `count`, `total_count`, `offset`, `limit`, and `has_more`. Continue with `offset + count` while `has_more` is true. `list_repositories` entries include `repository`, `total`, `active`, `deprecated`, and `superseded`, so a cleanup can be scoped without blind per-repository queries.
 
 ### Maintenance
 
@@ -217,15 +217,8 @@ Successful writes echo scope so a wrong namespace is obvious in the transcript:
 }
 ```
 
-## Agent workflow (short)
+## Agent instructions
 
-1. `list_repositories` if the slug is unknown
-2. `memory_suggest` (known files) or `memory_query` / `memory_list` before code changes
-3. `memory_get` with the `ids` of the records you will rely on
-4. `memory_verify` / `memory_diff` when an inference may conflict
-5. `memory_size` when content may be large
-6. `memory_doctor` / `memory_stats` / `memory_gc` during maintenance
-7. `memory_add` (prefer `upsert_match`) / `memory_update` (prefer `match`) for durable outcomes
-8. `memory_deprecate` for obsolete records; use permanent delete tools only when intended
+The server sends agents its workflow and writing conventions as the MCP `instructions` on initialize, so every client gets them without setup: which repository slug to use, when to scan with `memory_suggest` or `memory_query`, how to tag (`area:`, `topic:` and `kind:<memory_type>`), when a fact is a `status` record, what `certainty: verified` needs, when to update or supersede instead of adding, and which maintenance tools only report. When the client is signed in, they name the GitHub user as the likely slug owner. The tool descriptions cover each tool's own contract, and the output schemas describe the result fields.
 
-Install that checklist into the repo with [Init](/docs/mcp/init).
+[Init](/docs/mcp/init) installs the repository-side block in `AGENTS.md`.

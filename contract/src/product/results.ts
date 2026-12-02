@@ -126,7 +126,7 @@ export const MemoryWriteResultSchema = Schema.Struct({
 export type MemoryWriteResult = typeof MemoryWriteResultSchema.Type;
 
 export const RepositoryStatsSchema = Schema.Struct({
-  slug: Schema.String,
+  repository: Schema.String,
   total: Schema.Int,
   active: Schema.Int,
   deprecated: Schema.Int,
