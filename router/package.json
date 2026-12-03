@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@cloudflare/workers-types": "catalog:types",
-    "hono": "4.13.18"
+    "hono": "4.13.23"
   },
   "devDependencies": {
     "bun-types": "catalog:types",
