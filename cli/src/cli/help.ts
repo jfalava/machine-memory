@@ -104,7 +104,7 @@ export function helpPayload() {
       help: "help [<command>|workflow]: this catalog, one command, or the memory workflow in full (scan, what to store, writes, evidence, delegation, checkpoint).",
       add: {
         usage: ADD_USAGE,
-        notes: `A plain add is refused when an active memory already states nearly the same thing (text_overlap at or above ${NEAR_DUPLICATE_THRESHOLD}); the error names that memory. --update-id <id> replaces that memory's content and keeps the fields you omit. --create-new says you read the existing memories and this is a different fact. --upsert-match <query> finds the target by topic: a strong match (rank_score at or above --upsert-threshold <0-100>, default ${UPSERT_DEFAULT_MIN_SCORE}, and text_overlap at or above ${UPSERT_MIN_SIMILARITY}) is updated in place, a weak match is refused with up to three candidates, and no match creates a record. Replacing content is refused when it drops a path, flag or symbol that no other active memory mentions; carry the detail over, or pass --allow-drop when it is obsolete. --dry-run prints the action the real write takes (update, create or refuse), the reason for a refusal in note, and the size report, without writing; it exits 1 when the write would be refused. --path takes one path or several separated by commas. Content that is empty, 'null' or 'undefined' is refused.`,
+        notes: `A plain add is refused when an active memory already states nearly the same thing (text_overlap at or above ${NEAR_DUPLICATE_THRESHOLD}); the error names that memory. --update-id <id> replaces that memory's content and keeps the fields you omit. --create-new says you read the existing memories and this is a different fact. --upsert-match <query> finds the target by topic: a strong match (rank_score at or above --upsert-threshold <0-100>, default ${UPSERT_DEFAULT_MIN_SCORE}, and text_overlap at or above ${UPSERT_MIN_SIMILARITY}) is updated in place, a weak match is refused with up to three candidates, and no match creates a record. Replacing content is refused when it drops a path, flag or symbol that no other active memory mentions; carry the detail over, or pass --allow-drop when it is obsolete. --dry-run prints the action the real write takes (update, create or refuse), the reason for a refusal in note, and the size report, without writing; it exits 1 when the write would be refused. --path takes one path or several separated by commas, and adds them to the refs. Content that is empty, 'null' or 'undefined' is refused.`,
       },
       query: {
         usage: `query <search_term> [--tags <tag>] [--type <memory_type>] [--certainty <certainty>] [--include-deprecated] [--limit <n>] [--semantic|--hybrid] [--explain-score]${DATABASE_BACKEND_USAGE} [--brief|--json-min|--quiet]`,
@@ -178,6 +178,11 @@ export function helpPayload() {
         usage: `coverage [--root <path>]${DATABASE_BACKEND_USAGE}`,
         notes:
           "Lists the directories no active memory is about (uncovered_paths) and counts the memories about each other directory (covered_paths). A memory is about a directory when its content, context or refs name a path in it, or when it carries a tag the tag map gives to the directory or to a prefix inside it. A tag covers nothing without a tag-map entry.",
+      },
+      stale: {
+        usage: `stale${DATABASE_BACKEND_USAGE}`,
+        notes:
+          "Lists active memories whose path refs changed or disappeared since the memory was last written. For each ref, reason is missing_path (no such file in the checkout) or changed_since (commits touched it after updated_at), with commit_count and the newest commits. URLs, commit:<sha> and memory:<id> refs are not checked. Reads the Git history of the checkout and changes nothing: reread each source and update the memory. Every update moves updated_at, so one that only passes --updated-by marks a memory that still holds as reviewed.",
       },
       gc: { usage: `gc --dry-run${DATABASE_BACKEND_USAGE}` },
       stats: { usage: `stats${DATABASE_BACKEND_USAGE}` },

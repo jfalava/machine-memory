@@ -12,7 +12,7 @@ The managed section lives between HTML markers and can be replaced safely:
 
 ```html
 <!-- machine-memory:start -->
-<!-- machine-memory:version 6 mcp -->
+<!-- machine-memory:version 7 mcp -->
 …
 <!-- machine-memory:end -->
 ```
@@ -96,6 +96,7 @@ The MCP block is about 2,500 bytes, because agents read it on every turn. It tel
 - Scan once before changing code with `memory_suggest` (known files) or `memory_query` (a topic, or a task that touches no files), then read the relevant records with `memory_get`, judging results by `match_strength`
 - Follow the user when an instruction contradicts a stored record, and update the record
 - Write one fact per record, keep delivery state in one expiring `status` record, and leave out pixel values, UI state, deploy outcomes and facts about one machine
+- Name a fact's sources (paths, commits or thread URLs) in `refs`
 - Preflight size with `memory_size`
 - Read a record before `memory_update` and keep the details that still hold, or omit `content` to change only metadata; create with `memory_add` and `upsert_match`
 - Restore details listed in `dropped` by mistake, and read the `review_candidates`, changing only those that rely on what changed

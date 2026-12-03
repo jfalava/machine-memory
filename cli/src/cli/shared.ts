@@ -10,7 +10,9 @@ import {
   CLI_LIMIT_MAX,
   extractTerms,
   mergeSuggestCandidates,
+  normalizeRefs,
   normalizeSuggestPath,
+  refsError,
   SUGGEST_NEIGHBORHOOD_LIMIT,
   reciprocalRankScore,
   RRF_K,
@@ -180,15 +182,24 @@ export function parseResultLimit(
   return parsed;
 }
 
-export function parseRefsFlag(flags: CommandFlags): string[] | undefined {
-  const raw = getFlagValue(flags, "--refs");
+/** --refs, --add-ref or --remove-ref: trimmed, deduplicated and within the refs limits. */
+export function parseRefsFlag(
+  flags: CommandFlags,
+  flag = "--refs",
+): string[] | undefined {
+  const raw = getFlagValue(flags, flag);
   if (raw === undefined) {
     return undefined;
   }
-  return parseRefsValue(raw);
+  const refs = normalizeRefs(parseRefsValue(raw, flag));
+  const error = refsError(refs);
+  if (error !== undefined) {
+    usageError(`Invalid ${flag} value. ${error}`);
+  }
+  return refs;
 }
 
-function parseRefsValue(raw: string): string[] {
+function parseRefsValue(raw: string, flag: string): string[] {
   try {
     const parsed = jsonStringArray(parseJson(raw));
     if (parsed === undefined) {
@@ -202,7 +213,7 @@ function parseRefsValue(raw: string): string[] {
       .filter(Boolean);
     if (fallback.length === 0) {
       usageError(
-        String.raw`Invalid --refs value. Provide a JSON array (e.g. '[\"https://...\"]') or comma-separated list.`,
+        String.raw`Invalid ${flag} value. Provide a JSON array (e.g. '[\"https://...\"]') or comma-separated list.`,
       );
     }
     return fallback;

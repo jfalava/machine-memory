@@ -114,6 +114,16 @@ export {
   type UpsertDecision,
 } from "./ranking";
 export {
+  REFS_MAX,
+  REF_MAX_CHARS,
+  RefsSchema,
+  editRefs,
+  normalizeRefs,
+  refsError,
+  refsForAdd,
+  type RefsEdit,
+} from "./refs";
+export {
   REPLACEMENT_MIN_OVERLAP,
   assessReplacement,
   droppedNames,

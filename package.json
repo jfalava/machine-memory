@@ -12,28 +12,28 @@
     ],
     "catalogs": {
       "effect": {
-        "@effect/platform-node": "4.1.7",
-        "@effect/platform-bun": "4.1.7",
-        "effect": "4.1.7"
+        "@effect/platform-node": "4.2.0",
+        "@effect/platform-bun": "4.2.0",
+        "effect": "4.2.0"
       },
       "types": {
         "bun-types": "1.4.5",
-        "@cloudflare/workers-types": "5.20261129.1"
+        "@cloudflare/workers-types": "5.20261201.1"
       },
       "iac": {
-        "alchemy": "2.0.0-beta.87",
-        "@alchemy.run/cloudflare": "2.0.0-beta.87",
-        "@alchemy.run/test": "2.0.0-beta.87"
+        "alchemy": "2.0.0-beta.88",
+        "@alchemy.run/cloudflare": "2.0.0-beta.88",
+        "@alchemy.run/test": "2.0.0-beta.88"
       },
       "build": {
-        "@effect/tsgo": "0.74.1",
-        "@jfalava/ts-standard": "0.3.6",
-        "@oxlint/plugins": "1.95.0",
+        "@effect/tsgo": "0.74.4",
+        "@jfalava/ts-standard": "0.3.9",
+        "@oxlint/plugins": "1.96.0",
         "oxfmt": "0.81.0",
-        "oxlint": "1.95.0",
-        "tsrs": "7.1.0-beta.tsrs5",
+        "oxlint": "1.96.0",
+        "tsrs": "7.1.0-beta.tsrs8",
         "vitest": "5.1.2",
-        "wrangler": "4.162.0",
+        "wrangler": "4.170.0",
         "@cloudflare/oxlint-config": "0.2.0"
       }
     }
@@ -65,8 +65,11 @@
     "oxlint": "catalog:build",
     "tsrs": "catalog:build"
   },
+  "overrides": {
+    "effect": "4.2.0"
+  },
   "packageManager": "bun@1.4.5",
   "patchedDependencies": {
-    "@alchemy.run/cloudflare@2.0.0-beta.87": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.87.patch"
+    "@alchemy.run/cloudflare@2.0.0-beta.88": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.88.patch"
   }
 }

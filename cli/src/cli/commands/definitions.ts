@@ -48,6 +48,7 @@ import { handleIndexCommand, handleReindexCommand } from "./reindex";
 import { remoteCommand } from "./remote";
 import { repoCommand } from "./repo";
 import { handleSizeCommand } from "./size";
+import { handleStaleCommand } from "./stale";
 import { handleTagMapCommand } from "./tag-map";
 import { handleVerifyCommand } from "./verify";
 
@@ -202,6 +203,8 @@ const updateCommand = effectCommand(
     "clear-context": booleanFlag("clear-context"),
     "add-gap": stringFlag("add-gap"),
     "remove-gap": stringFlag("remove-gap"),
+    "add-ref": stringFlag("add-ref"),
+    "remove-ref": stringFlag("remove-ref"),
     ...outputConfig(),
   },
   [
@@ -224,6 +227,8 @@ const updateCommand = effectCommand(
     booleanSpec("clear-context"),
     stringSpec("add-gap"),
     stringSpec("remove-gap"),
+    stringSpec("add-ref"),
+    stringSpec("remove-ref"),
     ...outputSpecs,
   ],
   "write",
@@ -387,6 +392,13 @@ const coverageCommand = effectCommand(
   "read",
   handleCoverageCommand,
 );
+const staleCommand = effectCommand(
+  "stale",
+  { args: positionalArgs(), ...outputConfig() },
+  outputSpecs,
+  "read",
+  handleStaleCommand,
+);
 const gcCommand = effectCommand(
   "gc",
   {
@@ -533,6 +545,7 @@ export const featureCommands = [
   verifyCommand,
   diffCommand,
   coverageCommand,
+  staleCommand,
   gcCommand,
   statsCommand,
   sizeCommand,

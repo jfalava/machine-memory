@@ -1,5 +1,6 @@
 import {
   expiredStatusSql,
+  normalizeRefs,
   SUGGEST_NEIGHBORHOOD_LIMIT,
 } from "@machine-memory/contract";
 import type {
@@ -228,6 +229,7 @@ export type InsertInput = {
   readonly certainty: Certainty;
   readonly evidence?: readonly EvidenceKind[];
   readonly validation_gaps?: readonly string[];
+  readonly refs?: readonly string[];
   readonly expires_after_days: number | null;
   readonly source_agent?: string;
 };
@@ -248,7 +250,7 @@ export function insertParams(input: InsertInput): (string | number | null)[] {
     writerOf(input.source_agent),
     writerOf(input.source_agent),
     input.certainty,
-    "[]",
+    JSON.stringify(normalizeRefs(input.refs ?? [])),
     input.expires_after_days,
     JSON.stringify(input.evidence ?? []),
     JSON.stringify(input.validation_gaps ?? []),
@@ -265,6 +267,7 @@ export type UpdateFields = {
   readonly certainty?: string;
   readonly evidence?: readonly EvidenceKind[];
   readonly validation_gaps?: readonly string[];
+  readonly refs?: readonly string[];
   readonly status?: string;
   readonly expires_after_days?: number | null;
   readonly superseded_by?: number;
@@ -311,6 +314,10 @@ function appendEvidenceSets(
   if (fields.validation_gaps !== undefined) {
     sets.push("validation_gaps = ?");
     params.push(JSON.stringify(fields.validation_gaps));
+  }
+  if (fields.refs !== undefined) {
+    sets.push("refs = ?");
+    params.push(JSON.stringify(normalizeRefs(fields.refs)));
   }
 }
 
