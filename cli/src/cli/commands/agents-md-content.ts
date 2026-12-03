@@ -9,7 +9,7 @@ const MEMORY_BLOCK_END = "<!-- machine-memory:end -->";
  * checkouts that still carry an older block are told to run `init` again. A
  * block without a version line predates versions and counts as 1.
  */
-export const MEMORY_BLOCK_VERSION = 6;
+export const MEMORY_BLOCK_VERSION = 7;
 
 export type AgentsMemoryBackend = "local" | "remote" | "mcp";
 
@@ -20,6 +20,7 @@ type BlockTerms = {
   readonly scanTopic: string;
   readonly read: string;
   readonly expiry: string;
+  readonly refs: string;
   readonly size: string;
   readonly update: string;
   readonly metadataUpdate: string;
@@ -40,6 +41,7 @@ function cliTerms(flag: "--local" | "--remote"): BlockTerms {
     scanTopic: `\`machine-memory query "<topic>" ${flag === "--remote" ? "--hybrid " : ""}${flag} --json-min\``,
     read: `\`machine-memory get <id,id> ${flag}\``,
     expiry: "`--expires-after-days`",
+    refs: "`--refs` (`stale` checks them)",
     size: '`machine-memory size "<text>"`, or `--dry-run` on `add` and `update`',
     update: `\`machine-memory update <id> "<whole new content>" ${flag}\``,
     metadataUpdate: "Leave the content out",
@@ -58,6 +60,7 @@ const MCP_TERMS: BlockTerms = {
   scanTopic: "`memory_query` with `{ repository, query }`",
   read: "`memory_get` with their `ids`",
   expiry: "`expires_after_days`",
+  refs: "`refs`",
   size: "`memory_size` with the content, tags and context",
   update: "`memory_update` (`id` and the whole new `content`)",
   metadataUpdate: "Omit `content`",
@@ -82,8 +85,8 @@ export function agentsMdContent(backend: AgentsMemoryBackend): string {
     "",
     `- Before changing code, scan once and read the records that bear on the task: ${terms.scanFiles} for known files, or ${terms.scanTopic} for a topic or a task that touches no files; then ${terms.read}. Results are candidates: judge them by \`match_strength\`, and "nothing relevant" is a valid outcome.`,
     "- When the user's instruction contradicts a stored record, follow the user and update the record.",
-    `- Write one fact per record and start it with the command, path or identifier it is about. Store decisions, constraints, preferences, references and gotchas. Put delivery state in one \`status\` record with ${terms.expiry}. Leave out pixel values, UI state and deploy outcomes, and put facts about one machine in that machine's guidance file.`,
-    `- Check size before writing: ${terms.size}. Content, tags and context share one 2,000-byte limit.`,
+    `- Write one fact per record, start it with the command, path or identifier it is about, and name its sources in ${terms.refs}. Store decisions, constraints, preferences, references and gotchas. Put delivery state in one \`status\` record with ${terms.expiry}. Leave out pixel values, UI state and deploy outcomes, and put facts about one machine in that machine's guidance file.`,
+    `- Check size before writing: ${terms.size}.`,
     `- Change a record with ${terms.update}. It replaces the content, so read the record first and keep the details that still hold. ${terms.metadataUpdate} to change only tags, type or certainty. Create one with ${terms.add}, which updates a strong match instead of adding a duplicate.`,
     `- When a write reports ${terms.lossReport}, restore details dropped by mistake, and update or deprecate the listed records that rely on what you changed.`,
     `- ${terms.evidence}: \`user_requirement\`, \`observed_implementation\`, \`verified_mechanism\` or \`tested_behavior\`. Reading the code proves only \`observed_implementation\`.`,

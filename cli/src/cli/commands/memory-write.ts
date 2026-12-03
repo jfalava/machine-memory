@@ -8,6 +8,9 @@ import {
   droppedNames,
   duplicateRefusal,
   editTags,
+  editRefs,
+  refsError,
+  refsForAdd,
   editValidationGaps,
   embeddingBudgetMessage,
   embeddingSizeReport,
@@ -50,7 +53,7 @@ import type {
 import { commandError } from "../../effect/errors";
 import type { CommandError } from "../../effect/errors";
 import { toContractValue } from "../../effect/remote-http";
-import { jsonNumber, jsonObject } from "../../json";
+import { jsonNumber, jsonObject, storedStringArray } from "../../json";
 import type { JsonObject, JsonValue } from "../../json";
 import { suggestTagsForPath } from "../../path-tags";
 import { repositoryForCurrentDirectory } from "../../repository";
@@ -155,7 +158,10 @@ type AddMetadata = {
   certainty: string;
   sourceAgent: string;
   updatedBy: string;
+  /** --refs followed by the --path paths: what a new memory stores. */
   refs: string[];
+  /** --path as given; an upsert adds these paths to the stored refs. */
+  paths: string | undefined;
   /** undefined when the flag was omitted; [] clears on an upsert update. */
   evidence: EvidenceKind[] | undefined;
   validationGaps: string[] | undefined;
@@ -179,6 +185,7 @@ type RowChanges = {
   tags: string | undefined;
   context: string | undefined;
   validationGaps: string[] | undefined;
+  refs: string[] | undefined;
 };
 
 type ProspectiveUpdate = {
@@ -402,6 +409,8 @@ const UPDATE_FIELD_FLAGS = [
   "--remove-gap",
   "--updated-by",
   "--refs",
+  "--add-ref",
+  "--remove-ref",
   "--expires-after-days",
 ];
 
@@ -414,6 +423,9 @@ type UpdateEdits = {
   validationGaps: string[] | undefined;
   addGaps: string[] | undefined;
   removeGaps: string[] | undefined;
+  refs: string[] | undefined;
+  addRefs: string[] | undefined;
+  removeRefs: string[] | undefined;
 };
 
 function refuseTogether(
@@ -432,6 +444,7 @@ function resolveUpdateEdits(flags: CommandFlags): UpdateEdits {
   refuseTogether(flags, "--tags", ["--add-tags", "--remove-tags"]);
   refuseTogether(flags, "--context", ["--clear-context"]);
   refuseTogether(flags, "--validation-gaps", ["--add-gap", "--remove-gap"]);
+  refuseTogether(flags, "--refs", ["--add-ref", "--remove-ref"]);
   return {
     tags: optionalCanonicalTags(getFlagValue(flags, "--tags")),
     addTags: getFlagValue(flags, "--add-tags"),
@@ -442,7 +455,30 @@ function resolveUpdateEdits(flags: CommandFlags): UpdateEdits {
     validationGaps: parseValidationGapsFlag(flags),
     addGaps: parseGapListFlag(flags, "--add-gap"),
     removeGaps: parseGapListFlag(flags, "--remove-gap"),
+    refs: parseRefsFlag(flags),
+    addRefs: parseRefsFlag(flags, "--add-ref"),
+    removeRefs: parseRefsFlag(flags, "--remove-ref"),
   };
+}
+
+/** --add-gap and --remove-gap applied to one row's stored gaps; undefined without them. */
+function gapsEdit(row: JsonObject, edits: UpdateEdits) {
+  return edits.addGaps === undefined && edits.removeGaps === undefined
+    ? undefined
+    : editValidationGaps(parseStoredValidationGaps(row.validation_gaps), {
+        add: edits.addGaps,
+        remove: edits.removeGaps,
+      });
+}
+
+/** --add-ref and --remove-ref applied to one row's stored refs; undefined without them. */
+function refsEdit(row: JsonObject, edits: UpdateEdits) {
+  return edits.addRefs === undefined && edits.removeRefs === undefined
+    ? undefined
+    : editRefs(storedStringArray(row.refs), {
+        add: edits.addRefs,
+        remove: edits.removeRefs,
+      });
 }
 
 /** Applies add and remove edits to one stored row, giving whole replacement values. */
@@ -453,18 +489,14 @@ function rowChanges(
 ): Effect.Effect<RowChanges, CommandError> {
   const editsTags =
     edits.addTags !== undefined || edits.removeTags !== undefined;
-  const gaps =
-    edits.addGaps !== undefined || edits.removeGaps !== undefined
-      ? editValidationGaps(parseStoredValidationGaps(row.validation_gaps), {
-          add: edits.addGaps,
-          remove: edits.removeGaps,
-        })
-      : undefined;
-  if (gaps?.error !== undefined) {
+  const gaps = gapsEdit(row, edits);
+  const refs = refsEdit(row, edits);
+  const error = gaps?.error ?? refs?.error;
+  if (error !== undefined) {
     return Effect.fail(
       commandError(
         "update",
-        `Memory ${Number(row.id)}: ${gaps.error} Nothing was written.`,
+        `Memory ${Number(row.id)}: ${error} Nothing was written.`,
       ),
     );
   }
@@ -478,6 +510,7 @@ function rowChanges(
       : edits.tags,
     context: edits.context,
     validationGaps: gaps?.gaps ?? edits.validationGaps,
+    refs: refs?.refs ?? edits.refs,
   });
 }
 
@@ -604,13 +637,24 @@ function resolveAddMetadata(
       certainty: requireCertainty(flags) ?? "inferred",
       sourceAgent,
       updatedBy: getFlagValue(flags, "--updated-by") ?? sourceAgent,
-      refs: parseRefsFlag(flags) ?? [],
+      refs: addRefsFlag(flags, pathContext),
+      paths: pathContext,
       evidence: parseEvidenceFlag(flags),
       validationGaps: parseValidationGapsFlag(flags),
       expiresAfterDays: parseIntegerFlag(flags, "--expires-after-days"),
       explicit: explicitFlags,
     })),
   );
+}
+
+/** --refs and the --path paths, refused when together they exceed the refs limits. */
+function addRefsFlag(flags: CommandFlags, paths: string | undefined): string[] {
+  const refs = refsForAdd({ refs: parseRefsFlag(flags) ?? [], paths }) ?? [];
+  const error = refsError(refs);
+  if (error !== undefined) {
+    usageError(`--refs and --path together: ${error}`);
+  }
+  return refs;
 }
 
 function parseAddUpsertQuery(flags: CommandFlags): string | undefined {
@@ -706,7 +750,10 @@ function addNeighbourhood(
   );
 }
 
-function upsertUpdateSpecs(metadata: AddMetadata): UpdateSpec[] {
+function upsertUpdateSpecs(
+  metadata: AddMetadata,
+  refs: string[] | undefined,
+): UpdateSpec[] {
   const specs: (UpdateSpec | undefined)[] = [
     metadata.explicit.tags || metadata.mappedTags.length > 0
       ? { clause: "tags = ?", value: metadata.tags }
@@ -723,9 +770,9 @@ function upsertUpdateSpecs(metadata: AddMetadata): UpdateSpec[] {
     metadata.explicit.sourceAgent
       ? { clause: "source_agent = ?", value: metadata.sourceAgent }
       : undefined,
-    metadata.explicit.refs
-      ? { clause: "refs = ?", value: JSON.stringify(metadata.refs) }
-      : undefined,
+    refs === undefined
+      ? undefined
+      : { clause: "refs = ?", value: JSON.stringify(refs) },
     metadata.explicit.expiresAfterDays
       ? {
           clause: "expires_after_days = ?",
@@ -765,7 +812,7 @@ function updateFromAddPayload(
   targetId: number,
   content: string,
   metadata: AddMetadata,
-  updateCount: number,
+  existing: { updateCount: number; refs: string[] | undefined },
 ): Effect.Effect<JsonValue | undefined, MemoryDatabaseError> {
   const sets = [
     "content = ?",
@@ -773,7 +820,7 @@ function updateFromAddPayload(
     "update_count = COALESCE(update_count, 0) + 1",
   ];
   const params: (string | number | null)[] = [content];
-  for (const spec of upsertUpdateSpecs(metadata)) {
+  for (const spec of upsertUpdateSpecs(metadata, existing.refs)) {
     sets.push(spec.clause);
     params.push(spec.value);
   }
@@ -786,7 +833,12 @@ function updateFromAddPayload(
   }
   return database.get(
     `UPDATE memories SET ${sets.join(", ")} WHERE repository = ? AND id = ? AND status = 'active' AND COALESCE(update_count, 0) = ? RETURNING *`,
-    [...params, repositoryForCurrentDirectory(), targetId, updateCount],
+    [
+      ...params,
+      repositoryForCurrentDirectory(),
+      targetId,
+      existing.updateCount,
+    ],
   );
 }
 
@@ -1011,14 +1063,25 @@ function runStrongUpsertUpdate(
     if (replacement.refusal !== undefined) {
       return yield* commandError("add", replacement.refusal);
     }
+    const refs = refsForAdd(
+      {
+        refs: metadata.explicit.refs ? metadata.refs : undefined,
+        paths: metadata.paths,
+      },
+      storedStringArray(target.refs),
+    );
+    const refsInvalid = refs === undefined ? undefined : refsError(refs);
+    if (refsInvalid !== undefined) {
+      return yield* commandError(
+        "add",
+        `Memory ${targetId}: ${refsInvalid} Nothing was written.`,
+      );
+    }
     const updated = jsonObject(
-      yield* updateFromAddPayload(
-        database,
-        targetId,
-        content,
-        metadata,
-        jsonNumber(target.update_count) ?? 0,
-      ),
+      yield* updateFromAddPayload(database, targetId, content, metadata, {
+        updateCount: jsonNumber(target.update_count) ?? 0,
+        refs,
+      }),
     );
     if (!updated) {
       return yield* commandError(
@@ -1514,7 +1577,6 @@ function updateSpec(
 
 /** The SET clauses of one row's update; only fields that were given are written. */
 function updateSetsAndParams(flags: CommandFlags, changes: RowChanges) {
-  const refs = parseRefsFlag(flags);
   const requestedType = requireMemoryType(flags);
   const specs = [
     ...updateSpec("content = ?", changes.content),
@@ -1525,7 +1587,7 @@ function updateSetsAndParams(flags: CommandFlags, changes: RowChanges) {
     ...updateSpec("last_updated_by = ?", updatedByFlag(flags)),
     ...updateSpec(
       "refs = ?",
-      refs === undefined ? undefined : JSON.stringify(refs),
+      changes.refs === undefined ? undefined : JSON.stringify(changes.refs),
     ),
     ...updateSpec(
       "expires_after_days = ?",

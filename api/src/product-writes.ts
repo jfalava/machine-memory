@@ -10,10 +10,13 @@ import {
   droppedNames,
   duplicateRefusal,
   editTags,
+  editRefs,
   editValidationGaps,
   embeddingBudgetMessage,
   embeddingSizeReport,
   evidenceWriteError,
+  refsError,
+  refsForAdd,
   extractQueryIdentifiers,
   extractTerms,
   hasDroppedDetails,
@@ -320,6 +323,15 @@ const comparableText = (memory: {
   readonly context: string;
 }) => [memory.content, memory.tags, memory.context].join(" ");
 
+/** Why an add cannot create a memory; every create path checks it: plain adds, unmatched upserts and create_new. */
+const createRefusal = (
+  args: MemoryAddArgs,
+  refs: readonly string[],
+): string | undefined =>
+  args.expires_after_days !== undefined && args.memory_type !== "status"
+    ? "expires_after_days is only valid for status memories."
+    : (evidenceWriteError(args) ?? refsError(refs));
+
 /**
  * Inserts a new memory unless an active record already states nearly the same
  * thing and the caller did not ask for a new record. Without `upsertMatch` the
@@ -332,18 +344,10 @@ const createProduct = (
   upsertMatch: UpsertMatchInfo | undefined,
 ) =>
   Effect.gen(function* () {
-    // Every create path checks this: plain adds, unmatched upserts and create_new.
-    if (
-      args.expires_after_days !== undefined &&
-      args.memory_type !== "status"
-    ) {
-      return yield* badRequest(
-        "expires_after_days is only valid for status memories.",
-      );
-    }
-    const evidenceError = evidenceWriteError(args);
-    if (evidenceError !== undefined) {
-      return yield* badRequest(evidenceError);
+    const refs = refsForAdd(args) ?? [];
+    const refusal = createRefusal(args, refs);
+    if (refusal !== undefined) {
+      return yield* badRequest(refusal);
     }
     const insert: InsertInput = {
       repository: args.repository,
@@ -355,6 +359,7 @@ const createProduct = (
       certainty: args.certainty,
       evidence: args.evidence,
       validation_gaps: args.validation_gaps,
+      refs,
       expires_after_days: args.expires_after_days ?? null,
       source_agent: args.source_agent,
     };
@@ -477,7 +482,10 @@ const applyStrongUpsert = (
       info !== undefined,
     );
     const prospective = upsertProspective(existing, input);
-    const invalid = strongUpsertError(input, prospective, existing);
+    const refs = refsForAdd(input, existing.refs);
+    const invalid =
+      strongUpsertError(input, prospective, existing) ??
+      (refs === undefined ? undefined : refsError(refs));
     if (invalid !== undefined) {
       return yield* badRequest(invalid);
     }
@@ -499,6 +507,7 @@ const applyStrongUpsert = (
       certainty: input.certainty,
       evidence: input.evidence,
       validation_gaps: input.validation_gaps,
+      refs,
       expires_after_days:
         prospective.memory_type !== "status" ? null : input.expires_after_days,
       source_agent: input.source_agent,
@@ -672,9 +681,31 @@ const persistProductUpdate = (
     return result;
   });
 
+/** The refs an update writes: add_refs and remove_refs applied to the stored ones, or refs as given. */
+const updatedRefs = (existing: MemoryRow, input: ProductRequest<"update">) =>
+  Effect.gen(function* () {
+    if (input.add_refs === undefined && input.remove_refs === undefined) {
+      return input.refs;
+    }
+    if (input.refs !== undefined) {
+      return yield* badRequest(
+        "refs replaces the stored refs, so it cannot be combined with add_refs or remove_refs.",
+      );
+    }
+    const edit = editRefs(existing.refs, {
+      add: input.add_refs,
+      remove: input.remove_refs,
+    });
+    if (edit.error !== undefined) {
+      return yield* badRequest(edit.error);
+    }
+    return edit.refs;
+  });
+
 /**
- * The request with add and remove edits applied to the stored tags and
- * validation gaps, so the rest of the update sees whole replacement values.
+ * The request with add and remove edits applied to the stored tags,
+ * validation gaps and refs, so the rest of the update sees whole replacement
+ * values.
  */
 const withStoredEdits = (
   existing: MemoryRow,
@@ -703,6 +734,7 @@ const withStoredEdits = (
     if (editsGaps && gaps.error !== undefined) {
       return yield* badRequest(gaps.error);
     }
+    const refs = yield* updatedRefs(existing, input);
     return {
       ...input,
       tags: editsTags
@@ -712,6 +744,7 @@ const withStoredEdits = (
           })
         : input.tags,
       validation_gaps: editsGaps ? gaps.gaps : input.validation_gaps,
+      refs,
     };
   });
 

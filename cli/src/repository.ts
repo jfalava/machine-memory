@@ -101,7 +101,7 @@ export function similarRepositories(
   return similar.length > 0 ? similar : others;
 }
 
-function gitOutput(cwd: string, args: string[]): string | undefined {
+export function gitOutput(cwd: string, args: string[]): string | undefined {
   try {
     return String(
       execFileSync("git", args, {

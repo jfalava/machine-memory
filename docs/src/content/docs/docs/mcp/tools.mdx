@@ -96,7 +96,7 @@ The tag map gives memories about one directory the same tags. `tag_map_set` (`{ 
 
 `memory_add` refuses a memory that an active one already states (text overlap of 0.78 or more) and names that memory. Pass `update_id` to replace that memory's content, keeping the fields you omit, or `create_new: true` when you read the existing memories and this is a different fact. `upsert_match` finds the target by topic instead (with `upsert_threshold`, default `rank_score` 50, alongside `text_overlap` ≥ 0.62): a strong match updates in place, no match creates a record, and a weak match is refused with up to three candidates, each with `rank_score`, `text_overlap` and `shared_identifiers`. New records echo `related`, the active memories that strongly match them, when there are any.
 
-`memory_update` targets `id` or `match` (best active full-text hit, echoed back as `matched`); only provided fields change, so omitting `content` changes only metadata. `add_tags`, `remove_tags`, `add_validation_gaps` and `remove_validation_gaps` change part of a list; `tags` and `validation_gaps` replace it.
+`memory_update` targets `id` or `match` (best active full-text hit, echoed back as `matched`); only provided fields change, so omitting `content` changes only metadata. `add_tags`, `remove_tags`, `add_validation_gaps`, `remove_validation_gaps`, `add_refs` and `remove_refs` change part of a list; `tags`, `validation_gaps` and `refs` replace it.
 
 Replacing content, through `memory_update`, `update_id` or a strong `upsert_match`, is refused when it drops a path, flag or symbol that no other active memory mentions, or shares almost nothing with the stored content. The error names what would be lost. Carry it over, add a new memory when this is a different fact, or pass `allow_drop: true` when the detail is obsolete. A content or status change also returns `dropped` (identifiers and sentences the new content lost) and `review_candidates`: up to five other active memories that cite the changed memory by id (`cites: true`) or share at least two paths, flags or symbols with the changed text (`shared_identifiers`). They are candidates: read each one and change it only when it relies on what changed. An update that only adds text lists none. `memory_deprecate` returns `review_candidates` too, and `memory_diff` returns `dropped` before anything is written. It also accepts `expires_after_days` (status memories only). Prefer `memory_deprecate` for dedicated deprecation and supersession workflows.
 
@@ -145,12 +145,13 @@ Typical fields on `memory_add` / `memory_update`:
 
 - `content` (required on add) — put commands, paths, and identifiers in the first sentence
 - `tags` — an array or one comma-separated string, e.g. `["area:cli", "topic:backend"]` or `area:cli,topic:backend`; `add_tags` and `remove_tags` take the same forms, and so do `paths`, `memory_suggest`'s `files` and the tag map's `tags` and `paths`
-- `paths` (add only) — the files the memory is about; adds the tags of every [tag map](/machine/tag-map) prefix they fall under, and the result lists them in `path_tag_matches` and the paths no prefix matched in `unmatched_paths`
+- `paths` (add only) — the files the memory is about; they are added to `refs`, and they add the tags of every [tag map](/machine/tag-map) prefix they fall under, and the result lists them in `path_tag_matches` and the paths no prefix matched in `unmatched_paths`
 - `context` — optional supporting text
 - `memory_type` — `decision`, `convention`, `gotcha`, `preference`, `constraint`, `reference`, `status`
 - `certainty` — `verified`, `inferred`, `speculative`; `verified` requires a non-empty `evidence`
 - `evidence` — array of `user_requirement`, `observed_implementation`, `verified_mechanism`, `tested_behavior`; on update it replaces the stored array and `[]` clears it
 - `validation_gaps` — array of up to 16 short strings naming what is still unconfirmed, such as user intent or untested platforms
+- `refs` — array of up to 16 pointers to where the fact comes from: repository paths (optionally with `#L10-L20`), `commit:<sha>`, thread URLs, `memory:<id>` or other URLs; trimmed and deduplicated, not embedded. On update it replaces the stored array and `[]` clears it
 - `status` — `active`, `deprecated`, `superseded_by`
 - `expires_after_days` — only valid when `memory_type` is `status`
 

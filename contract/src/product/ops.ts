@@ -34,6 +34,7 @@ import type {
   SearchMode,
 } from "../literals";
 import { COVERAGE_DIRECTORIES_MAX } from "../path-tags";
+import { RefsSchema } from "../refs";
 
 const RepositorySchema = RepositoryInputSchema.annotateKey({
   description: `Repository slug such as owner/name, @namespace/name or group/subgroup/name, at most ${MAX_NAMESPACE_BYTES} UTF-8 bytes.`,
@@ -93,6 +94,12 @@ const validationGapsField = Schema.optionalKey(
 ).annotateKey({
   description:
     "Known limits of the validation, e.g. unconfirmed user intent or untested platforms. Not embedded.",
+});
+
+const REFS_DESCRIPTION =
+  "Where the fact comes from: repository paths (optionally with #L10-L20), commit:<sha>, thread URLs, memory:<id> or other URLs. Not embedded.";
+const refsField = Schema.optionalKey(RefsSchema).annotateKey({
+  description: REFS_DESCRIPTION,
 });
 
 const allowDropField = optionalBoolean.annotateKey({
@@ -293,7 +300,7 @@ export const MemoryAddArgsInputSchema = Schema.Struct({
     'Tags, as an array or one comma-separated string, e.g. ["area:cli", "topic:auth", "kind:gotcha"].',
   ),
   paths: optionalList(
-    'Paths of the files the memory is about, as an array or one comma-separated string, e.g. ["src/auth.ts", "src/routes.ts"]. The repository\'s tag map adds the tags of every prefix that matches; the result lists them in path_tag_matches and the paths that matched nothing in unmatched_paths.',
+    'Paths of the files the memory is about, as an array or one comma-separated string, e.g. ["src/auth.ts", "src/routes.ts"]. They are added to refs, and the repository\'s tag map adds the tags of every prefix that matches; the result lists them in path_tag_matches and the paths that matched nothing in unmatched_paths.',
   ),
   context: optionalString.annotateKey({
     description: "Supporting context for the memory.",
@@ -302,6 +309,7 @@ export const MemoryAddArgsInputSchema = Schema.Struct({
   certainty: Schema.optionalKey(CertaintySchema),
   evidence: evidenceField,
   validation_gaps: validationGapsField,
+  refs: refsField,
   status: Schema.optionalKey(MemoryStatusSchema),
   expires_after_days: Schema.optionalKey(positiveInt).annotateKey({
     description: "Expire after N days. Only valid for status memories.",
@@ -336,6 +344,8 @@ export type MemoryAddArgs = {
   readonly certainty: Certainty;
   readonly evidence?: readonly EvidenceKind[];
   readonly validation_gaps?: readonly string[];
+  readonly refs?: readonly string[];
+  readonly paths?: string;
   readonly status: MemoryStatus;
   readonly expires_after_days?: number;
   readonly upsert_match?: string;
@@ -357,6 +367,8 @@ export function normalizeMemoryAddArgs(
     certainty: input.certainty ?? DEFAULT_CERTAINTY,
     evidence: input.evidence,
     validation_gaps: input.validation_gaps,
+    refs: input.refs,
+    paths: input.paths,
     status: input.status ?? DEFAULT_MEMORY_STATUS,
     expires_after_days: input.expires_after_days,
     upsert_match: input.upsert_match,
@@ -404,6 +416,17 @@ export const MemoryUpdateArgsSchema = Schema.Struct({
   remove_validation_gaps: Schema.optionalKey(ValidationGapsSchema).annotateKey({
     description:
       "Stored validation gaps to remove, by their exact text. Cannot be combined with validation_gaps.",
+  }),
+  refs: Schema.optionalKey(RefsSchema).annotateKey({
+    description: `${REFS_DESCRIPTION} Replaces the stored refs; [] clears them.`,
+  }),
+  add_refs: Schema.optionalKey(RefsSchema).annotateKey({
+    description:
+      "Refs to append to the stored ones. Cannot be combined with refs.",
+  }),
+  remove_refs: Schema.optionalKey(RefsSchema).annotateKey({
+    description:
+      "Stored refs to remove, by their exact text. Cannot be combined with refs.",
   }),
   status: Schema.optionalKey(MemoryStatusSchema),
   expires_after_days: Schema.optionalKey(positiveInt).annotateKey({

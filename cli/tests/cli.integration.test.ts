@@ -53,6 +53,7 @@ const databaseCommands = new Set([
   "verify",
   "diff",
   "coverage",
+  "stale",
   "gc",
   "stats",
   "import",
@@ -1385,6 +1386,31 @@ describe("CLI integration", () => {
     );
     const fetched = await getMemory(cwd, dbPath, String(added.json.id));
     expect(fetched.json.tags).toBe("architecture,cli");
+    expect(fetched.json.refs).toEqual(["src/cli/app.ts"]);
+    const edited = await runCli(
+      cwd,
+      dbPath,
+      "update",
+      String(added.json.id),
+      "--add-ref",
+      "commit:abc1234",
+      "--remove-ref",
+      "src/cli/app.ts",
+    );
+    expect(edited.code).toBe(0);
+    expect(
+      (await getMemory(cwd, dbPath, String(added.json.id))).json.refs,
+    ).toEqual(["commit:abc1234"]);
+    const missingRef = await runCli(
+      cwd,
+      dbPath,
+      "update",
+      String(added.json.id),
+      "--remove-ref",
+      "src/cli/app.ts",
+    );
+    expect(missingRef.code).toBe(1);
+    expect(String(missingRef.json.error)).toContain("No stored ref reads");
 
     // Several paths: the result names the prefix each one matched, and a path
     // that matched nothing is reported instead of silently adding no tags.
@@ -1423,6 +1449,72 @@ describe("CLI integration", () => {
     expect(untagged.stderr).toContain(
       `Memory ${untagged.json.id} was written without tags`,
     );
+  });
+
+  it("stale lists path refs that changed or vanished since the memory was written", async () => {
+    const { cwd, dbPath } = await createProject();
+    const commit = (message: string, date: string) =>
+      new Promise<void>((resolve, reject) => {
+        execFileCallback(
+          "git",
+          [
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--quiet",
+            "-am",
+            message,
+          ],
+          {
+            cwd,
+            env: {
+              ...process.env,
+              GIT_AUTHOR_DATE: date,
+              GIT_COMMITTER_DATE: date,
+            },
+          },
+          (error) => (error ? reject(error) : resolve()),
+        );
+      });
+    for (const file of ["a.ts", "b.ts"]) {
+      await writeFile(join(cwd, file), "export {};\n");
+    }
+    await new Promise<void>((resolve, reject) => {
+      execFileCallback("git", ["add", "a.ts", "b.ts"], { cwd }, (error) =>
+        error ? reject(error) : resolve(),
+      );
+    });
+    await commit("Add sources", "2020-01-01T00:00:00Z");
+    const added = await runCli(
+      cwd,
+      dbPath,
+      "add",
+      "a.ts and b.ts export nothing yet",
+      "--refs",
+      "a.ts#L1-L2,b.ts,gone.ts,commit:abc1234,https://example.com/spec",
+      "--quiet",
+    );
+    expect(added.code).toBe(0);
+    // A commit dated after the memory's updated_at, whatever the clock says.
+    await writeFile(join(cwd, "a.ts"), "export const a = 1;\n");
+    await commit("Export a", "2099-01-01T00:00:00Z");
+
+    const stale = await runCli(cwd, dbPath, "stale");
+    expect(stale.code).toBe(0);
+    expect(stale.json).toMatchObject({ checked: 1, count: 1 });
+    const [result] = stale.json.results ?? [];
+    expect(result?.id).toBe(Number(added.json.id));
+    expect(result?.refs).toEqual([
+      {
+        ref: "a.ts#L1-L2",
+        reason: "changed_since",
+        commit_count: 1,
+        commits: [expect.stringMatching(/^[0-9a-f]+ 2099-01-01 Export a$/)],
+      },
+      { ref: "gone.ts", reason: "missing_path", commit_count: 0, commits: [] },
+    ]);
   });
 
   it("coverage counts the memories about each directory and lists the rest", async () => {

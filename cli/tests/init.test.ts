@@ -67,6 +67,7 @@ describe("init templates", () => {
       "a task that touches no files",
       "follow the user and update the record",
       "Write one fact per record",
+      "name its sources in",
       "pixel values, UI state and deploy outcomes",
       "that machine's guidance file",
       "Check size before writing",

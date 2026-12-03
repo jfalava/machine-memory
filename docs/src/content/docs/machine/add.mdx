@@ -138,13 +138,17 @@ values turned into text by a shell or a script.
 ## Options
 
 `--path` adds the tags the [tag map](/machine/tag-map) assigns to one path or
-to several separated by commas. The response lists `path_tag_matches`: each
+to several separated by commas, and adds the paths to the refs. The response lists `path_tag_matches`: each
 path with the prefix that matched and the tags it added. A path that matches
 no prefix adds no tags and is reported on stderr, as is a memory written
 without any tags. `--tags` and `--context` store retrieval metadata. `--type` accepts `decision`, `convention`, `gotcha`,
 `preference`, `constraint`, `reference`, or `status`. `--certainty` accepts
 `verified`, `inferred`, or `speculative`. `--refs` accepts JSON or CSV
-references, and `--expires-after-days` is useful for transient status.
+references to where the fact comes from: repository paths (optionally with
+`#L10-L20`), `commit:<sha>`, thread URLs, `memory:<id>` or other URLs, at most
+16 of at most 300 characters. They are not embedded, and
+[stale](/machine/stale) checks the path refs against the Git history.
+`--expires-after-days` is useful for transient status.
 
 ## Evidence
 

@@ -501,6 +501,21 @@ test("the tag map is kept per repository and tags an add by its paths", async ()
   );
   expect(added.result.path_tag_matches).toHaveLength(2);
   expect(added.result.unmatched_paths).toEqual(["docs/readme.md"]);
+  // Paths are stored as refs; an upsert without refs adds its paths to them.
+  expect(added.result.memory.refs).toEqual([
+    "src/cli/app.ts",
+    "docs/readme.md",
+  ]);
+  const upserted = await product("add", {
+    update_id: added.result.id,
+    content: "The CLI registers commands in definitions.ts, read by app.ts.",
+    paths: "./src/cli/definitions.ts",
+  });
+  expect(upserted.result.memory.refs).toEqual([
+    "src/cli/app.ts",
+    "docs/readme.md",
+    "src/cli/definitions.ts",
+  ]);
   // Without paths the map is not consulted.
   const plain = await product("add", { content: "Docs build with Astro." });
   expect(plain.result.memory.tags).toBe("");
@@ -1048,13 +1063,15 @@ test("a plain add refuses a near-duplicate and lists only strongly related recor
   expect(unrelated.result).not.toHaveProperty("related");
 });
 
-test("a metadata-only update keeps the content and edits tags and gaps in place", async () => {
+test("a metadata-only update keeps the content and edits tags, gaps and refs in place", async () => {
   const added = await product("add", {
     content: "Workers bind the D1 database as DB.",
     tags: "area:api,topic:d1",
     validation_gaps: ["untested on staging", "intent unconfirmed"],
+    refs: [" iac/src/d1.ts ", "commit:abc1234", "iac/src/d1.ts"],
   });
   const { id } = added.result;
+  expect(added.result.memory.refs).toEqual(["iac/src/d1.ts", "commit:abc1234"]);
   const retyped = await product("update", { id, memory_type: "decision" });
   expect(retyped.result.memory).toMatchObject({
     content: "Workers bind the D1 database as DB.",
@@ -1079,10 +1096,13 @@ test("a metadata-only update keeps the content and edits tags and gaps in place"
     remove_tags: "topic:d1",
     add_validation_gaps: ["one account only"],
     remove_validation_gaps: ["untested on staging"],
+    add_refs: ["https://ampcode.com/threads/T-1"],
+    remove_refs: ["commit:abc1234"],
   });
   expect(edited.result.memory).toMatchObject({
     tags: "area:api,kind:decision",
     validation_gaps: ["intent unconfirmed", "one account only"],
+    refs: ["iac/src/d1.ts", "https://ampcode.com/threads/T-1"],
     update_count: 2,
   });
 
@@ -1092,6 +1112,19 @@ test("a metadata-only update keeps the content and edits tags and gaps in place"
   });
   expect(missingGap.status).toBe(400);
   expect(missingGap.error).toContain("No stored validation gap reads");
+  const missingRef = await productError("update", {
+    id,
+    remove_refs: ["commit:abc1234"],
+  });
+  expect(missingRef.status).toBe(400);
+  expect(missingRef.error).toContain("No stored ref reads");
+  const mixedRefs = await productError("update", {
+    id,
+    refs: [],
+    add_refs: ["iac/src/d1.ts"],
+  });
+  expect(mixedRefs.status).toBe(400);
+  expect(mixedRefs.error).toContain("cannot be combined with add_refs");
   const mixed = await productError("update", {
     id,
     tags: "area:cli",

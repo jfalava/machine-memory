@@ -1,0 +1,60 @@
+---
+title: stale
+description: Find memories whose path refs changed or vanished since they were written.
+sidebar:
+  order: 16.5
+---
+
+## Usage
+
+```sh
+machine-memory stale (--local|--remote)
+```
+
+`stale` reads every active memory with refs and checks each path ref against
+the current Git checkout. A memory is listed when one of its path refs
+names a file that no longer exists, or a file that commits touched after the
+memory's `updated_at`.
+
+```json
+{
+  "repository": "owner/name",
+  "root": "/home/me/project",
+  "checked": 13,
+  "count": 1,
+  "results": [
+    {
+      "id": 42,
+      "snippet": "src/db.ts opens one connection per request…",
+      "updated_at": "2026-10-30T20:27:53Z",
+      "refs": [
+        {
+          "ref": "src/db.ts#L10-L20",
+          "reason": "changed_since",
+          "commit_count": 2,
+          "commits": ["3f2a9c1 2026-11-12 Pool database connections"]
+        },
+        {
+          "ref": "src/legacy.ts",
+          "reason": "missing_path",
+          "commit_count": 1,
+          "commits": ["9b1e004 2026-11-02 Remove legacy adapter"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+`checked` counts the active memories that have refs. `commits` lists the five
+newest commits that touched the path since `updated_at`, as
+`<sha> <date> <subject>`. A `#L10-L20` range is ignored: any change to the file
+counts. URLs, `commit:<sha>` and `memory:<id>` refs are not checked.
+
+A listed memory may still hold. Reread its sources, then update the memory,
+or deprecate it when its fact is gone. Every update moves `updated_at`, so an
+update that only passes `--updated-by` marks a memory that still holds as
+reviewed.
+
+`stale` changes nothing and needs a Git checkout of the repository. It is a
+CLI command only, because it reads the checkout.
