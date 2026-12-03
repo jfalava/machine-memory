@@ -1,0 +1,26 @@
+diff --git a/lib/Workers/WorkerProvider.js b/lib/Workers/WorkerProvider.js
+index df8c47c7372fa1f523df49de823ced71c357000c..c86ec2c78e04d557f1fae47885a784a4a4b42047 100644
+--- a/lib/Workers/WorkerProvider.js
++++ b/lib/Workers/WorkerProvider.js
+@@ -4144,7 +4144,7 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+             // that never hosted these classes (#3590) gets the placeholder too.
+             const missingDoClasses = doClasses.filter((className) => !durableObjectNamespaces[className]);
+             let placeholder;
+-            if (existingSettings && missingDoClasses.length === 0) {
++            if (existingSettings) {
+                 // Engine has already cleared this resource for write via
+                 // `observe` or `read` + AdoptPolicy. Either we own it (matching
+                 // tags) or the user opted in to a takeover (`--adopt` / `adopt(true)`).
+diff --git a/src/Workers/WorkerProvider.ts b/src/Workers/WorkerProvider.ts
+index 6919ec467d80e68e97ec71a56473492a7de149ef..febcf774c6a9650e85668f6baa5363475f9cee08 100644
+--- a/src/Workers/WorkerProvider.ts
++++ b/src/Workers/WorkerProvider.ts
+@@ -5274,7 +5274,7 @@ export const LiveWorkerProvider = () =>
+           );
+ 
+           let placeholder: { tag?: string | null } | undefined;
+-          if (existingSettings && missingDoClasses.length === 0) {
++          if (existingSettings) {
+             // Engine has already cleared this resource for write via
+             // `observe` or `read` + AdoptPolicy. Either we own it (matching
+             // tags) or the user opted in to a takeover (`--adopt` / `adopt(true)`).
