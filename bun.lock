@@ -42,7 +42,7 @@
       },
       "dependencies": {
         "@effect/platform-bun": "catalog:effect",
-        "@jfalava/ui-effect-cli": "0.3.0",
+        "@jfalava/ui-effect-cli": "0.4.0",
         "@machine-memory/contract": "workspace:*",
         "effect": "catalog:effect",
       },
@@ -581,7 +581,7 @@
 
     "@jfalava/ui-brand": ["@jfalava/ui-brand@0.4.1", "", {}, "sha512-bZslQDtimm+1O+v+MAmnrS7ldj3R31yiBs4nuEbFTuG4PIhUHNKckzPbt7y/0AyuWGz85VrB687MkrtpX4ibdw=="],
 
-    "@jfalava/ui-effect-cli": ["@jfalava/ui-effect-cli@0.3.0", "", { "dependencies": { "cli-progress": "3.12.0", "cli-truncate": "6.2.0", "picocolors": "1.1.1", "string-width": "9.0.0", "table": "6.10.1" }, "peerDependencies": { "effect": "^4.1.4", "listr2": "^11.4.1" }, "optionalPeers": ["listr2"] }, "sha512-Tt01GdmJh7lnf8IbMiVxU1dyezflUo3Gh9opQCdjiwUb5tKjO1UpOBDcUOFdR+WtLgmkt1zDn8hA+2de8ZEcUQ=="],
+    "@jfalava/ui-effect-cli": ["@jfalava/ui-effect-cli@0.4.0", "", { "dependencies": { "cli-progress": "3.12.0", "cli-truncate": "6.2.0", "picocolors": "1.1.1", "string-width": "9.0.0", "table": "6.10.1" }, "peerDependencies": { "effect": "^4.1.4", "listr2": "^11.4.1" }, "optionalPeers": ["listr2"] }, "sha512-dCxnV/E1e8cRK4pmFDDgnmsI1WfJv8jjeTO5jtfUOGHSfuMURV07KRB6VHsgXXe3vpF485/S5BGrRDcQPWW4Aw=="],
 
     "@jfalava/ui-og": ["@jfalava/ui-og@0.3.0", "", { "dependencies": { "@jfalava/ui-brand": "0.4.0", "@resvg/resvg-js": "2.6.2", "satori": "0.63.2" }, "peerDependencies": { "vite": ">=7" }, "optionalPeers": ["vite"] }, "sha512-FxDYexIR3XxJmrl9WyJFneLbyJwd0w13LDkDkYI2jBtmVpWSePDaWq8ohT/MPMmTOQS2/GrbUFWvh4TjF95gIw=="],
 
