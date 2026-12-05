@@ -1,0 +1,4 @@
+# Skipped by CI and Workers Builds (see ci.yml and AGENTS.md); check must not read them.
+README.md
+AGENTS.md
+CLAUDE.md

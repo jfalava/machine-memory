@@ -79,6 +79,7 @@ export function agentsMdContent(backend: AgentsMemoryBackend): string {
   return [
     MEMORY_BLOCK_START,
     `<!-- machine-memory:version ${MEMORY_BLOCK_VERSION} ${backend} -->`,
+    "",
     "## Project memory",
     "",
     terms.intro,
