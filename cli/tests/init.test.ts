@@ -57,9 +57,13 @@ describe("init templates", () => {
 
     // The block is read on every turn of every thread in the repository.
     expect(new TextEncoder().encode(content).byteLength).toBeLessThan(2600);
-    expect(content.split("\n").slice(0, 2)).toEqual([
+    // The blank line before the heading is what oxfmt and Prettier write, so
+    // a repo that formats AGENTS.md accepts the block as init writes it.
+    expect(content.split("\n").slice(0, 4)).toEqual([
       "<!-- machine-memory:start -->",
       `<!-- machine-memory:version ${MEMORY_BLOCK_VERSION} ${backend} -->`,
+      "",
+      "## Project memory",
     ]);
     expect(content.endsWith("<!-- machine-memory:end -->")).toBe(true);
     for (const rule of [
