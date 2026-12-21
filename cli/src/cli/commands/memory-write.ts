@@ -1,6 +1,7 @@
 import {
   assessReplacement,
   canonicalTags,
+  CONCURRENT_ADD_REFUSAL,
   changedText,
   compareMemoryFact,
   decideUpsert,
@@ -18,7 +19,9 @@ import {
   memoryContentError,
   nameHoldersFromRows,
   nameHoldersQuery,
+  namesStillHeldCondition,
   nearDuplicate,
+  noMemoryAddedSinceCondition,
   sharedIdentifiers,
   upsertRefusal,
   UPSERT_DEFAULT_MIN_SCORE,
@@ -88,6 +91,7 @@ import {
   hasMinimalOutput,
   isMemoryType,
   mergeTagValues,
+  newestMemoryId,
   normalizeCertaintyValue,
   normalizeSqliteRow,
   parseContentFromFileFlag,
@@ -383,6 +387,28 @@ function assessContentReplacement(
     ),
   );
 }
+
+/**
+ * The WHERE clause an update appends to recheck, in the same statement, the
+ * holders its replacement guard relied on, and the error when it writes nothing.
+ */
+function heldNamesClause(targetId: number, names: readonly string[]) {
+  const condition = namesStillHeldCondition({
+    repository: repositoryForCurrentDirectory(),
+    excludeId: targetId,
+    names,
+  });
+  return condition === undefined
+    ? { sql: "", params: [], conflict: "changed concurrently; retry." }
+    : {
+        sql: ` AND ${condition.sql}`,
+        params: condition.params,
+        conflict: `changed concurrently, ${HOLDER_REMOVED}; retry.`,
+      };
+}
+
+const HOLDER_REMOVED =
+  "or another write removed the last other record holding a name this update drops";
 
 /** What a dry run reports about a replacement; the refusal text goes in `note`. */
 function replacementSummary(assessment: ReplacementAssessment): JsonObject {
@@ -727,16 +753,28 @@ function upsertMatch(
 type Neighbourhood = {
   duplicate: DuplicateMatch | undefined;
   related: JsonObject[];
+  /** The newest memory id before the check; undefined with --create-new, which skips it. */
+  seenId: number | undefined;
 };
 
 function addNeighbourhood(
   write: AddWrite,
 ): Effect.Effect<Neighbourhood, MemoryDatabaseError> {
   const document = addEmbeddingDocumentParts(write.content, write.metadata);
-  return detectPotentialConflicts(write.database, document).pipe(
-    Effect.map((neighbours) => ({
-      // --create-new says the caller read the records and this is a different fact.
-      duplicate: hasFlag(write.flags, "--create-new")
+  // --create-new says the caller read the records and this is a different fact.
+  const createNew = hasFlag(write.flags, "--create-new");
+  return Effect.gen(function* () {
+    // Read before the neighbours, so the insert can tell whether it missed one.
+    const seenId = createNew
+      ? undefined
+      : yield* newestMemoryId(write.database);
+    const neighbours = yield* detectPotentialConflicts(
+      write.database,
+      document,
+    );
+    return {
+      seenId,
+      duplicate: createNew
         ? undefined
         : nearDuplicate(
             comparableText(document),
@@ -746,8 +784,8 @@ function addNeighbourhood(
             })),
           ),
       related: neighbours.filter((row) => row.match_strength === "strong"),
-    })),
-  );
+    };
+  });
 }
 
 function upsertUpdateSpecs(
@@ -812,7 +850,11 @@ function updateFromAddPayload(
   targetId: number,
   content: string,
   metadata: AddMetadata,
-  existing: { updateCount: number; refs: string[] | undefined },
+  existing: {
+    updateCount: number;
+    refs: string[] | undefined;
+    held: ReturnType<typeof heldNamesClause>;
+  },
 ): Effect.Effect<JsonValue | undefined, MemoryDatabaseError> {
   const sets = [
     "content = ?",
@@ -832,12 +874,13 @@ function updateFromAddPayload(
     sets.push("expires_after_days = NULL");
   }
   return database.get(
-    `UPDATE memories SET ${sets.join(", ")} WHERE repository = ? AND id = ? AND status = 'active' AND COALESCE(update_count, 0) = ? RETURNING *`,
+    `UPDATE memories SET ${sets.join(", ")} WHERE repository = ? AND id = ? AND status = 'active' AND COALESCE(update_count, 0) = ?${existing.held.sql} RETURNING *`,
     [
       ...params,
       repositoryForCurrentDirectory(),
       targetId,
       existing.updateCount,
+      ...existing.held.params,
     ],
   );
 }
@@ -1077,17 +1120,16 @@ function runStrongUpsertUpdate(
         `Memory ${targetId}: ${refsInvalid} Nothing was written.`,
       );
     }
+    const held = heldNamesClause(targetId, replacement.held_names);
     const updated = jsonObject(
       yield* updateFromAddPayload(database, targetId, content, metadata, {
         updateCount: jsonNumber(target.update_count) ?? 0,
         refs,
+        held,
       }),
     );
     if (!updated) {
-      return yield* commandError(
-        "add",
-        `Memory ${targetId} changed concurrently; retry.`,
-      );
+      return yield* commandError("add", `Memory ${targetId} ${held.conflict}`);
     }
     const reconciliation = yield* reconcileWrite(database, target, content);
     yield* Effect.sync(() => {
@@ -1142,7 +1184,7 @@ function maybeHandleUpdateId(
 function runUpsertCreate(
   write: AddWrite,
   match: UpsertMatch | undefined,
-  duplicate: DuplicateMatch | undefined,
+  neighbourhood: Neighbourhood | undefined,
 ): Effect.Effect<boolean, MemoryDatabaseError | CommandError> {
   return Effect.gen(function* () {
     const { database, content, metadata, outputMode } = write;
@@ -1151,15 +1193,18 @@ function runUpsertCreate(
       "Memory",
       addEmbeddingDocumentParts(content, metadata),
     );
-    if (duplicate) {
+    if (neighbourhood?.duplicate) {
       return yield* commandError(
         "add",
-        duplicateRefusal(duplicate, ADD_INTENT_HINTS),
+        duplicateRefusal(neighbourhood.duplicate, ADD_INTENT_HINTS),
       );
     }
-    const createdResult = yield* addInsert(database, content, metadata);
-    const createdId =
-      jsonNumber(jsonObject(createdResult)?.lastInsertRowid) ?? 0;
+    const createdId = yield* addInsert(
+      database,
+      content,
+      metadata,
+      neighbourhood?.seenId,
+    );
     yield* Effect.sync(() => {
       warnEmptyTags(createdId, metadata);
       printUpsertResult(outputMode, "created", createdId, {
@@ -1201,10 +1246,9 @@ function maybeHandleAddUpsert(
         ? yield* activeUpsertTarget(database, best.id, "match")
         : undefined;
     assertAddEvidence(metadata, target);
-    const duplicate =
-      decision === "create"
-        ? (yield* addNeighbourhood(write)).duplicate
-        : undefined;
+    const neighbourhood =
+      decision === "create" ? yield* addNeighbourhood(write) : undefined;
+    const duplicate = neighbourhood?.duplicate;
     const refusal =
       decision === "refuse"
         ? upsertRefusal(candidates, minScore, ADD_INTENT_HINTS)
@@ -1223,7 +1267,7 @@ function maybeHandleAddUpsert(
     }
     return target
       ? yield* runStrongUpsertUpdate(write, target)
-      : yield* runUpsertCreate(write, best, duplicate);
+      : yield* runUpsertCreate(write, best, neighbourhood);
   });
 }
 
@@ -1244,11 +1288,17 @@ function warnEmptyTags(id: number, metadata: AddMetadata): void {
   }
 }
 
+/**
+ * Inserts the memory and returns its id. With `seenId`, the insert writes
+ * nothing when an active memory joined the repository after the duplicate
+ * check read it, and the add is refused.
+ */
 function addInsert(
   database: MemoryDatabaseApi,
   content: string,
   metadata: AddMetadata,
-): Effect.Effect<JsonValue, MemoryDatabaseError> {
+  seenId: number | undefined,
+): Effect.Effect<number, MemoryDatabaseError | CommandError> {
   const columns = [
     "repository",
     "content",
@@ -1290,10 +1340,25 @@ function addInsert(
       params.push(JSON.stringify(values));
     }
   }
-  return database.run(
-    `INSERT INTO memories (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-    params,
-  );
+  const condition =
+    seenId === undefined
+      ? undefined
+      : noMemoryAddedSinceCondition({
+          repository: repositoryForCurrentDirectory(),
+          seenId,
+        });
+  return Effect.gen(function* () {
+    const result = jsonObject(
+      yield* database.run(
+        `INSERT INTO memories (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}${condition === undefined ? "" : ` WHERE ${condition.sql}`}`,
+        [...params, ...(condition?.params ?? [])],
+      ),
+    );
+    if (jsonNumber(result?.changes) === 0) {
+      return yield* commandError("add", CONCURRENT_ADD_REFUSAL);
+    }
+    return jsonNumber(result?.lastInsertRowid) ?? 0;
+  });
 }
 
 function attachSizeSummary(
@@ -1392,7 +1457,7 @@ function runPlainAdd(
 ): Effect.Effect<boolean, MemoryDatabaseError | CommandError> {
   return Effect.gen(function* () {
     const { database, content, metadata, outputMode } = write;
-    const { duplicate, related } = yield* addNeighbourhood(write);
+    const { duplicate, related, seenId } = yield* addNeighbourhood(write);
     const refusal = duplicate && duplicateRefusal(duplicate, ADD_INTENT_HINTS);
     if (addIsDryRun(write.flags)) {
       return yield* runAddDryRun(write, {
@@ -1411,8 +1476,7 @@ function runPlainAdd(
     if (refusal !== undefined) {
       return yield* commandError("add", refusal);
     }
-    const result = yield* addInsert(database, content, metadata);
-    const insertId = jsonNumber(jsonObject(result)?.lastInsertRowid) ?? 0;
+    const insertId = yield* addInsert(database, content, metadata, seenId);
     const created = yield* getMemoryById(database, insertId);
     const createdId = Number(created?.id ?? insertId);
     const statusCascade =
@@ -1616,6 +1680,8 @@ function updateSetsAndParams(flags: CommandFlags, changes: RowChanges) {
 type BatchTarget = {
   updateCount: number;
   update: { sets: string[]; params: (string | number | null)[] };
+  /** Dropped names the replacement guard let go because other records hold them. */
+  heldNames?: readonly string[];
 };
 
 function runBatchMemoryUpdate(
@@ -1644,14 +1710,16 @@ function runBatchMemoryUpdate(
         continue;
       }
       const { update } = target;
+      const held = heldNamesClause(targetId, target.heldNames ?? []);
       const outcome = yield* database
         .get(
-          `UPDATE memories SET ${update.sets.join(", ")} WHERE repository = ? AND id = ? AND COALESCE(update_count, 0) = ?${activeOnly ? " AND status = 'active'" : ""} RETURNING *`,
+          `UPDATE memories SET ${update.sets.join(", ")} WHERE repository = ? AND id = ? AND COALESCE(update_count, 0) = ?${activeOnly ? " AND status = 'active'" : ""}${held.sql} RETURNING *`,
           [
             ...update.params,
             repositoryForCurrentDirectory(),
             targetId,
             target.updateCount,
+            ...held.params,
           ],
         )
         .pipe(
@@ -1886,6 +1954,7 @@ function applyUpdates(
   targetIds: number[],
   prospective: ProspectiveUpdate[],
   sizeReports: Map<number, EmbeddingSizeReport>,
+  replacements: Map<number, ReplacementAssessment>,
 ): Effect.Effect<void, MemoryDatabaseError> {
   return Effect.gen(function* () {
     const { flags } = commandCtx;
@@ -1899,6 +1968,7 @@ function applyUpdates(
           {
             updateCount: entry.updateCount,
             update: updateSetsAndParams(flags, entry.changes),
+            heldNames: replacements.get(entry.id)?.held_names ?? [],
           },
         ]),
       ),
@@ -1921,7 +1991,13 @@ function applyUpdates(
           not_found: missingIds,
           conflicts: result.conflictIds,
           count: rows.length,
-          error: result.error ?? "Concurrent mutation; retry.",
+          error:
+            result.error ??
+            ([...replacements.values()].some(
+              (assessment) => assessment.held_names.length > 0,
+            )
+              ? `Concurrent mutation, ${HOLDER_REMOVED}; retry.`
+              : "Concurrent mutation; retry."),
           unprocessed: result.unprocessed ?? [],
         });
         return;
@@ -1984,7 +2060,13 @@ export function handleUpdateCommand(commandCtx: CommandContext) {
       return yield* commandError("update", refused.refusal);
     }
     const sizeReports = yield* validateProspectiveUpdates(prospective);
-    yield* applyUpdates(commandCtx, targetIds, prospective, sizeReports);
+    yield* applyUpdates(
+      commandCtx,
+      targetIds,
+      prospective,
+      sizeReports,
+      replacements,
+    );
   });
 }
 

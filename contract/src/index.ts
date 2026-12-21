@@ -124,6 +124,8 @@ export {
   type RefsEdit,
 } from "./refs";
 export {
+  CONCURRENT_ADD_REFUSAL,
+  NEWEST_MEMORY_ID_SQL,
   REPLACEMENT_MIN_OVERLAP,
   assessReplacement,
   droppedNames,
@@ -132,7 +134,9 @@ export {
   editValidationGaps,
   nameHoldersFromRows,
   nameHoldersQuery,
+  namesStillHeldCondition,
   nearDuplicate,
+  noMemoryAddedSinceCondition,
   reviewCandidateRowsQuery,
   reviewNames,
   selectReviewCandidates,

@@ -117,6 +117,11 @@ function namesOf(text: string): string[] {
 /** For each dropped name, the other active records whose content still carries it. */
 export type NameHolders = ReadonlyMap<string, readonly number[]>;
 
+/** The other active records of the repository whose content carries the name j.value. */
+const NAME_HOLDERS_FROM = `FROM memories m
+  WHERE m.repository = ? AND m.status = 'active' AND m.id != ?
+    AND instr(lower(m.content), j.value) > 0`;
+
 /** One row per name: the ids of the other active records that contain it. */
 export function nameHoldersQuery(input: {
   readonly repository: string;
@@ -125,13 +130,65 @@ export function nameHoldersQuery(input: {
 }) {
   return {
     sql: `SELECT j.value AS name,
-      (SELECT group_concat(m.id) FROM memories m
-        WHERE m.repository = ? AND m.status = 'active' AND m.id != ?
-          AND instr(lower(m.content), j.value) > 0) AS ids
+      (SELECT group_concat(m.id) ${NAME_HOLDERS_FROM}) AS ids
       FROM json_each(?) j`,
     params: [input.repository, input.excludeId, JSON.stringify(input.names)],
   };
 }
+
+/**
+ * A WHERE condition for the update itself: every name the replacement drops
+ * because other records hold it (ReplacementAssessment.held_names) is still
+ * held. Checking in the same statement as the write keeps a concurrent write
+ * from removing the last holder between the guard's read and this update.
+ * Undefined when the update relies on no holder.
+ */
+export function namesStillHeldCondition(input: {
+  readonly repository: string;
+  readonly excludeId: number;
+  readonly names: readonly string[];
+}) {
+  return input.names.length === 0
+    ? undefined
+    : {
+        sql: `NOT EXISTS (SELECT 1 FROM json_each(?) j
+          WHERE NOT EXISTS (SELECT 1 ${NAME_HOLDERS_FROM}))`,
+        params: [
+          JSON.stringify(input.names),
+          input.repository,
+          input.excludeId,
+        ],
+      };
+}
+
+/**
+ * The newest memory id in any repository. An add reads it before its
+ * near-duplicate check; ids come from AUTOINCREMENT, so every memory added
+ * after that has a greater id.
+ */
+export const NEWEST_MEMORY_ID_SQL =
+  "SELECT COALESCE(MAX(id), 0) AS id FROM memories";
+
+/**
+ * A WHERE condition for the insert itself: no active memory joined the
+ * repository after the add read `seenId`, so the near-duplicate check saw
+ * every memory the new one could repeat. A memory added in between makes the
+ * insert write nothing; the add is refused and can run again.
+ */
+export function noMemoryAddedSinceCondition(input: {
+  readonly repository: string;
+  readonly seenId: number;
+}) {
+  return {
+    sql: `NOT EXISTS (SELECT 1 FROM memories
+      WHERE id > ? AND repository = ? AND status = 'active')`,
+    params: [input.seenId, input.repository],
+  };
+}
+
+/** Why an add wrote nothing when noMemoryAddedSinceCondition failed. */
+export const CONCURRENT_ADD_REFUSAL =
+  "Another memory was added to this repository while this add checked for near-duplicates, so nothing was written. Run the add again; it checks against the new memory.";
 
 const NameHolderRowSchema = Schema.Struct({
   name: Schema.String,
@@ -300,6 +357,12 @@ export type ReplacementAssessment = {
   readonly held_elsewhere: { identifier: string; ids: number[] }[];
   /** Why the update is refused and how to proceed; undefined when it goes through. */
   readonly refusal: string | undefined;
+  /**
+   * Lower-case dropped names the update goes through on only because other
+   * records hold them; the write rechecks them with namesStillHeldCondition.
+   * Empty when the update is refused or allow_drop is set.
+   */
+  readonly held_names: string[];
 };
 
 function replacementRefusal(
@@ -371,6 +434,10 @@ export function assessReplacement(input: {
     refusal: refuse
       ? replacementRefusal(input, { orphaned, held, differentFact, overlap })
       : undefined,
+    held_names:
+      refuse || input.allowDrop
+        ? []
+        : dropped.filter((name) => input.holders.has(name)),
   };
 }
 

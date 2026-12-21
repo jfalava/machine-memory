@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
 import {
+  CONCURRENT_ADD_REFUSAL,
   EvidenceSchema,
   ValidationGapsSchema,
   embeddingBudgetMessage,
@@ -9,6 +10,7 @@ import {
   sqliteDateToMs,
   sqliteTimestamp,
   nearDuplicate,
+  noMemoryAddedSinceCondition,
 } from "@machine-memory/contract";
 import type { EvidenceKind } from "@machine-memory/contract";
 import { Effect, Schema } from "effect";
@@ -48,6 +50,7 @@ import {
   getMemoryById,
   isMemoryStatus,
   isMemoryType,
+  newestMemoryId,
   normalizeCertaintyValue,
   normalizeSqliteRow,
   parseTags,
@@ -272,9 +275,15 @@ function normalizeImportEntry(rawEntry: JsonValue): ImportParseResult {
   };
 }
 
+/**
+ * Inserts one imported memory. With `seenId` (import --review), the insert
+ * writes nothing when an active memory joined the repository after the
+ * candidate's near-duplicate check read it.
+ */
 function runImportInsert(
   database: MemoryDatabaseApi,
   value: ImportNormalized,
+  seenId?: number,
 ): Effect.Effect<JsonValue, MemoryDatabaseError> {
   const columns = [
     "repository",
@@ -323,9 +332,16 @@ function runImportInsert(
     columns.push("updated_at");
     params.push(value.updatedAt);
   }
+  const condition =
+    seenId === undefined
+      ? undefined
+      : noMemoryAddedSinceCondition({
+          repository: repositoryForCurrentDirectory(),
+          seenId,
+        });
   return database.run(
-    `INSERT INTO memories (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-    params,
+    `INSERT INTO memories (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}${condition === undefined ? "" : ` WHERE ${condition.sql}`}`,
+    [...params, ...(condition?.params ?? [])],
   );
 }
 
@@ -667,6 +683,8 @@ function reviewCandidates(commandCtx: CommandContext, parsed: JsonValue[]) {
         continue;
       }
       const { value } = normalized;
+      // Read before the duplicate check, so the insert can tell whether it missed one.
+      const seenId = yield* newestMemoryId(database);
       const decline = yield* candidateDecline(database, value);
       if (decline !== undefined) {
         results.push({ index, status: "declined", ...decline });
@@ -674,19 +692,34 @@ function reviewCandidates(commandCtx: CommandContext, parsed: JsonValue[]) {
       }
       // The candidate names who found it; the parent is who wrote it.
       const writer = currentWriter();
-      const inserted = yield* runImportInsert(database, {
-        ...value,
-        supersededBy: null,
-        updateCount: 0,
-        sourceAgent: value.sourceAgent || writer,
-        lastUpdatedBy: writer || value.sourceAgent,
-        createdAt: undefined,
-        updatedAt: undefined,
-      });
+      const inserted = jsonObject(
+        yield* runImportInsert(
+          database,
+          {
+            ...value,
+            supersededBy: null,
+            updateCount: 0,
+            sourceAgent: value.sourceAgent || writer,
+            lastUpdatedBy: writer || value.sourceAgent,
+            createdAt: undefined,
+            updatedAt: undefined,
+          },
+          seenId,
+        ),
+      );
+      if (jsonNumber(inserted?.changes) === 0) {
+        results.push({
+          index,
+          status: "declined",
+          reason: "concurrent_add",
+          note: CONCURRENT_ADD_REFUSAL,
+        });
+        continue;
+      }
       results.push({
         index,
         status: "written",
-        id: jsonNumber(jsonObject(inserted)?.lastInsertRowid) ?? null,
+        id: jsonNumber(inserted?.lastInsertRowid) ?? null,
       });
     }
     yield* Effect.sync(() => {

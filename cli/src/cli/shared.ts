@@ -24,6 +24,7 @@ import {
   orderByMatchStrength,
   nameHoldersFromRows,
   nameHoldersQuery,
+  NEWEST_MEMORY_ID_SQL,
   reviewCandidateRowsQuery,
   reviewNames,
   reviewsDependents,
@@ -667,6 +668,18 @@ export function getMemoryById(
       id,
     ])
     .pipe(Effect.map((row) => (row ? normalizeSqliteRow(row) : null)));
+}
+
+/**
+ * The newest memory id, read before a near-duplicate check so the insert can
+ * refuse when a memory joined the repository after it (noMemoryAddedSinceCondition).
+ */
+export function newestMemoryId(
+  database: MemoryDatabaseApi,
+): Effect.Effect<number, MemoryDatabaseError> {
+  return database
+    .get(NEWEST_MEMORY_ID_SQL)
+    .pipe(Effect.map((row) => jsonNumber(jsonObject(row)?.id) ?? 0));
 }
 
 /** The active memories that best match a topic query, strongest first. */

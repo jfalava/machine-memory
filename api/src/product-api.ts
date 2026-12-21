@@ -257,7 +257,8 @@ export function insertParams(input: InsertInput): (string | number | null)[] {
   ];
 }
 
-export const INSERT_SQL = `INSERT INTO memories (repository, content, tags, context, memory_type, status, superseded_by, source_agent, last_updated_by, update_count, certainty, refs, expires_after_days, evidence, validation_gaps, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`;
+/** INSERT ... SELECT, so a caller can append a WHERE condition the insert must meet. */
+export const INSERT_SQL = `INSERT INTO memories (repository, content, tags, context, memory_type, status, superseded_by, source_agent, last_updated_by, update_count, certainty, refs, expires_after_days, evidence, validation_gaps, created_at, updated_at) SELECT ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, ?, ?, ?, ?, ?, datetime('now'), datetime('now')`;
 
 export type UpdateFields = {
   readonly content?: string;

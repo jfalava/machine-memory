@@ -123,11 +123,32 @@ beforeEach(async () => {
     .mockImplementation(() => Effect.succeed({ count: 0, matches: [] }));
 });
 
-function d1Client(): Cloudflare.D1.QueryDatabaseClient {
+/**
+ * Runs once before the first statement whose SQL starts with `prefix`, as a
+ * request that lands between a handler's reads and its write.
+ */
+type Interleave = {
+  readonly prefix: string;
+  readonly run: () => Promise<void>;
+};
+
+function d1Client(interleave?: Interleave): Cloudflare.D1.QueryDatabaseClient {
   const raw = Effect.succeed(db);
+  let pending = interleave;
+  const rawFor = (sql: string) => {
+    const due = pending;
+    if (due === undefined || !sql.startsWith(due.prefix)) {
+      return raw;
+    }
+    pending = undefined;
+    return Effect.promise(async () => {
+      await due.run();
+      return db;
+    });
+  };
   return {
     raw,
-    prepare: (sql) => new Cloudflare.D1.PreparedStatement(sql, [], raw),
+    prepare: (sql) => new Cloudflare.D1.PreparedStatement(sql, [], rawFor(sql)),
     exec: (sql) => Effect.promise(() => db.exec(sql)),
     batch: (statements) =>
       Effect.promise(() => db.batch(statements.map((stmt) => stmt._build(db)))),
@@ -136,7 +157,11 @@ function d1Client(): Cloudflare.D1.QueryDatabaseClient {
 
 type Reply = { readonly status: number; readonly body: unknown };
 
-async function send(path: string, body: JsonValue): Promise<Reply> {
+async function send(
+  path: string,
+  body: JsonValue,
+  interleave?: Interleave,
+): Promise<Reply> {
   const unused = () =>
     Effect.die(new Error("HTTP must not use this binding method"));
   // Only query/run are used by HTTP handlers. Mutation methods deliberately throw.
@@ -165,7 +190,7 @@ async function send(path: string, body: JsonValue): Promise<Reply> {
   };
   const effect = Effect.gen(function* () {
     const handlers = yield* createApiHandlers({
-      d1: d1Client(),
+      d1: d1Client(interleave),
       vectorize,
       ai,
       expectedToken: Effect.succeed(Redacted.make("test")),
@@ -2012,4 +2037,67 @@ test("doctor ignores path segments when pairing near duplicates", async () => {
   await insert("router retries d1 writes on busy errors twice");
   const doctor = await product("doctor");
   expect(doctor.result.counts_by_kind).toMatchObject({ near_duplicate: 1 });
+});
+
+// The races api/models/write-guards.tla.ts finds: another request writes
+// between the guard's read and this request's write.
+test("an add refuses a near-duplicate that lands after its duplicate check", async () => {
+  const content = "Release tags go on the merge commit into stable.";
+  const reply = await send(productRoutePath("add"), productBody({ content }), {
+    prefix: "INSERT INTO memories",
+    run: async () => {
+      await insert(content);
+    },
+  });
+  const refused = decode(ErrorBodySchema, "add", reply);
+  expect(refused.status).toBe(409);
+  expect(refused.error).toContain("Run the add again");
+  expect(
+    await db
+      .prepare("SELECT COUNT(*) AS n FROM memories WHERE content = ?")
+      .bind(content)
+      .first("n"),
+  ).toBe(1);
+  // Run again, the add sees the memory and refuses it as a near-duplicate.
+  const again = await productError("add", { content });
+  expect(again.status).toBe(400);
+});
+
+test("an update refuses to drop a name whose last other holder dropped it meanwhile", async () => {
+  const premise = await product("add", {
+    content: "Keep nixpkgs-security pinned before Home Manager upgrades.",
+    memory_type: "decision",
+  });
+  const holder = await product("add", {
+    content: "Security updates wait for nixpkgs-security bumps.",
+    memory_type: "convention",
+  });
+  const content = "Keep nixpkgs pinned before Home Manager upgrades.";
+  const reply = await send(
+    productRoutePath("update"),
+    productBody({ id: premise.result.id, content }),
+    {
+      prefix: "UPDATE memories SET",
+      run: async () => {
+        await db
+          .prepare("UPDATE memories SET content = ? WHERE id = ?")
+          .bind("Security updates wait for upstream bumps.", holder.result.id)
+          .run();
+      },
+    },
+  );
+  const refused = decode(ErrorBodySchema, "update", reply);
+  expect(refused.status).toBe(409);
+  expect(refused.error).toContain("last other record holding a name");
+  expect(await getRow(premise.result.id)).toMatchObject({
+    content: "Keep nixpkgs-security pinned before Home Manager upgrades.",
+    update_count: 0,
+  });
+  // Without a holder, the retry is refused for dropping the name.
+  const again = await productError("update", {
+    id: premise.result.id,
+    content,
+  });
+  expect(again.status).toBe(400);
+  expect(again.error).toContain("`nixpkgs-security`");
 });

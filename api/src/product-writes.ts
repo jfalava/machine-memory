@@ -23,7 +23,11 @@ import {
   MemorySummarySchema,
   nameHoldersFromRows,
   nameHoldersQuery,
+  namesStillHeldCondition,
   nearDuplicate,
+  NEWEST_MEMORY_ID_SQL,
+  noMemoryAddedSinceCondition,
+  CONCURRENT_ADD_REFUSAL,
   normalizeMemoryAddArgs,
   normalizeStoredMemoryRow,
   normalizeTagMapPath,
@@ -183,7 +187,29 @@ const guardReplacement = (
     if (assessment.refusal !== undefined) {
       return yield* badRequest(assessment.refusal);
     }
+    return assessment.held_names;
   });
+
+/** The WHERE clause an update appends to recheck the holders its guard relied on. */
+const heldNamesClause = (
+  repository: string,
+  id: number,
+  names: readonly string[],
+) => {
+  const condition = namesStillHeldCondition({
+    repository,
+    excludeId: id,
+    names,
+  });
+  return condition === undefined
+    ? { sql: "", params: [], conflict: "Memory changed concurrently; retry." }
+    : {
+        sql: ` AND ${condition.sql}`,
+        params: condition.params,
+        conflict:
+          "Memory changed concurrently, or another write removed the last other record holding a name this update drops; retry.",
+      };
+};
 
 /**
  * Active records that may rely on a changed or retired premise: they cite it
@@ -282,16 +308,44 @@ const reconcileUpdate = (
     return extra;
   });
 
-const insertProductRow = (ctx: ApiContext, input: InsertInput) =>
+/**
+ * Inserts the memory. With `seenId`, the insert writes nothing when an active
+ * memory joined the repository after it, and the add is refused.
+ */
+const insertProductRow = (
+  ctx: ApiContext,
+  input: InsertInput,
+  seenId: number | undefined,
+) =>
   Effect.gen(function* () {
+    const condition =
+      seenId === undefined
+        ? undefined
+        : noMemoryAddedSinceCondition({
+            repository: input.repository,
+            seenId,
+          });
     const result = yield* ctx.d1
-      .prepare(`${INSERT_SQL} RETURNING *`)
-      .bind(...insertParams(input))
+      .prepare(
+        `${INSERT_SQL}${condition === undefined ? "" : ` WHERE ${condition.sql}`} RETURNING *`,
+      )
+      .bind(...insertParams(input), ...(condition?.params ?? []))
       .first<JsonObject>();
     if (result === null) {
-      return yield* Effect.die(new Error("Insert did not return a memory."));
+      return yield* condition === undefined
+        ? Effect.die(new Error("Insert did not return a memory."))
+        : conflict(CONCURRENT_ADD_REFUSAL);
     }
     return toProductRow(result);
+  });
+
+/** The newest memory id, read before a near-duplicate check. */
+const newestMemoryId = (ctx: ApiContext) =>
+  Effect.gen(function* () {
+    const row = yield* ctx.d1
+      .prepare(NEWEST_MEMORY_ID_SQL)
+      .first<{ id: number }>();
+    return row?.id ?? 0;
   });
 
 /** Active records nearest to a prospective memory, strongest match first. */
@@ -367,6 +421,9 @@ const createProduct = (
     if (!size.within_budget) {
       return yield* badRequest(embeddingBudgetMessage("Memory", size));
     }
+    // Read before the neighbours, so the insert can tell whether it missed one.
+    const seenId =
+      args.create_new === true ? undefined : yield* newestMemoryId(ctx);
     const neighbours = yield* fetchNeighbours(ctx, insert);
     const duplicate =
       args.create_new === true
@@ -384,7 +441,7 @@ const createProduct = (
         duplicate.id,
       );
     }
-    const memory = yield* insertProductRow(ctx, insert);
+    const memory = yield* insertProductRow(ctx, insert, seenId);
     const result: MemoryWriteResult = {
       written_to: args.repository,
       id: memory.id,
@@ -493,12 +550,13 @@ const applyStrongUpsert = (
     if (!size.within_budget) {
       return yield* badRequest(embeddingBudgetMessage("Memory", size));
     }
-    yield* guardReplacement(
+    const heldNames = yield* guardReplacement(
       ctx,
       existing,
       input.content,
       input.allow_drop === true,
     );
+    const held = heldNamesClause(input.repository, targetId, heldNames);
     const update = updateSets({
       content: input.content,
       tags: input.tags,
@@ -514,12 +572,18 @@ const applyStrongUpsert = (
     })!; // Content is required, so updateSets always has a field.
     const rowData = yield* ctx.d1
       .prepare(
-        `UPDATE memories SET ${update.sql} WHERE repository = ? AND id = ? AND status = 'active' AND update_count = ? RETURNING *`,
+        `UPDATE memories SET ${update.sql} WHERE repository = ? AND id = ? AND status = 'active' AND update_count = ?${held.sql} RETURNING *`,
       )
-      .bind(...update.params, input.repository, targetId, existing.update_count)
+      .bind(
+        ...update.params,
+        input.repository,
+        targetId,
+        existing.update_count,
+        ...held.params,
+      )
       .first<JsonObject>();
     if (rowData === null) {
-      return yield* conflict("Memory changed concurrently; retry.");
+      return yield* conflict(held.conflict);
     }
     const result: MemoryWriteResult = {
       mode: "updated",
@@ -638,6 +702,8 @@ const persistProductUpdate = (
   outcome: {
     size: ReturnType<typeof embeddingSizeReport>;
     matched: MatchedUpdateTarget | undefined;
+    /** Dropped names the guard let go because other records hold them. */
+    heldNames: readonly string[];
   },
 ) =>
   Effect.gen(function* () {
@@ -652,19 +718,25 @@ const persistProductUpdate = (
     });
     let row = existing;
     if (update !== undefined) {
+      const held = heldNamesClause(
+        input.repository,
+        targetId,
+        outcome.heldNames,
+      );
       const rowData = yield* ctx.d1
         .prepare(
-          `UPDATE memories SET ${update.sql} WHERE repository = ? AND id = ? AND update_count = ?${outcome.matched !== undefined ? " AND status = 'active'" : ""} RETURNING *`,
+          `UPDATE memories SET ${update.sql} WHERE repository = ? AND id = ? AND update_count = ?${outcome.matched !== undefined ? " AND status = 'active'" : ""}${held.sql} RETURNING *`,
         )
         .bind(
           ...update.params,
           input.repository,
           targetId,
           existing.update_count,
+          ...held.params,
         )
         .first<JsonObject>();
       if (rowData === null) {
-        return yield* conflict("Memory changed concurrently; retry.");
+        return yield* conflict(held.conflict);
       }
       row = toProductRow(rowData);
     }
@@ -800,17 +872,19 @@ const applyProductUpdate = (
     if ((input.status ?? existing.status) === "active" && !size.within_budget) {
       return yield* badRequest(embeddingBudgetMessage("Memory", size));
     }
-    if (input.content !== undefined) {
-      yield* guardReplacement(
-        ctx,
-        existing,
-        input.content,
-        input.allow_drop === true,
-      );
-    }
+    const heldNames =
+      input.content === undefined
+        ? []
+        : yield* guardReplacement(
+            ctx,
+            existing,
+            input.content,
+            input.allow_drop === true,
+          );
     return yield* persistProductUpdate(ctx, input, targetId, existing, {
       size,
       matched,
+      heldNames,
     });
   });
 

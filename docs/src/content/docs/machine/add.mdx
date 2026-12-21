@@ -32,6 +32,11 @@ machine-memory add "Deploys run through scripts/deploy.sh" (--local|--remote)
 #        with --create-new.
 ```
 
+The check and the write are separate steps, so the write itself refuses when
+another memory joined the repository after the check began: two agents adding
+the same fact at once cannot both get through. The refused add wrote nothing;
+run it again and it checks against the new memory.
+
 - `--update-id <id>` replaces the content of that memory. Fields you omit
   (tags, context, type, certainty) keep their stored values.
 - `--create-new` says you read the existing memories and this is a different
