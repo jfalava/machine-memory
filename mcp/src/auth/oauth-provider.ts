@@ -39,7 +39,6 @@ export type OAuthEnv = McpBindings & {
  * fallback `undefined` keeps the module graph loadable.
  */
 const providerModule: Promise<typeof WorkersOAuthProvider | undefined> =
-  // oxlint-disable-next-line unicorn/prefer-top-level-await -- loading must not block the module graph; see above.
   import("@cloudflare/workers-oauth-provider").catch(() => undefined);
 
 /**

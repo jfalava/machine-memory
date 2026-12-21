@@ -1,10 +1,11 @@
 ---
-import DocsLayout from "../layouts/DocsLayout.astro";
-import { Icon } from "astro-icon/components";
+import { Code } from "@jfalava/ui-astro/ui/code";
 import { LinkButton } from "@jfalava/ui-astro/ui/link-button";
 import { Tabs, TabItem } from "@jfalava/ui-astro/ui/tabs";
-import { Code } from "@jfalava/ui-astro/ui/code";
+import { Icon } from "astro-icon/components";
 import { config } from "virtual:nimbus/config";
+
+import DocsLayout from "../layouts/DocsLayout.astro";
 
 const features = [
   {
@@ -77,12 +78,12 @@ const queryCommand = `machine-memory query "package manager" \\
   prevNext={{}}
   mode="custom"
 >
-  <section class="border-b border-border">
-    <div class="mx-auto max-w-5xl px-6 pb-16 pt-16 sm:pt-24">
-      <h1 class="hero-title max-w-3xl text-balance text-foreground">
+  <section class="border-border border-b">
+    <div class="mx-auto max-w-5xl px-6 pt-16 pb-16 sm:pt-24">
+      <h1 class="hero-title text-foreground max-w-3xl text-balance">
         Memory that outlives every session
       </h1>
-      <p class="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground">
+      <p class="text-muted-foreground mt-6 max-w-2xl text-lg leading-relaxed text-pretty">
         Give AI coding agents a durable memory layer that persists decisions,
         references, and context across sessions, editors, and machines.
       </p>
@@ -101,26 +102,26 @@ const queryCommand = `machine-memory query "package manager" \\
     <h2 class="section-title text-foreground">Install</h2>
     <Tabs syncKey="os" class="mt-6 max-w-2xl">
       <TabItem label="Linux and macOS">
-        <pre class="overflow-x-auto rounded-lg bg-card p-4 font-mono text-sm text-foreground ring ring-border"><code>curl -fsSL https://machine-memory.jfa.dev/install | bash</code></pre>
+        <pre class="bg-card text-foreground ring-border overflow-x-auto rounded-lg p-4 font-mono text-sm ring"><code>curl -fsSL https://machine-memory.jfa.dev/install | bash</code></pre>
       </TabItem>
       <TabItem label="Windows">
-        <pre class="overflow-x-auto rounded-lg bg-card p-4 font-mono text-sm text-foreground ring ring-border"><code>irm https://machine-memory.jfa.dev/install.ps1 | iex</code></pre>
+        <pre class="bg-card text-foreground ring-border overflow-x-auto rounded-lg p-4 font-mono text-sm ring"><code>irm https://machine-memory.jfa.dev/install.ps1 | iex</code></pre>
       </TabItem>
     </Tabs>
   </section>
 
   <section class="mx-auto max-w-5xl px-6 pb-16">
     <h2 class="section-title text-foreground">Try it</h2>
-    <p class="mt-4 max-w-2xl text-pretty leading-relaxed text-muted-foreground">
+    <p class="text-muted-foreground mt-4 max-w-2xl leading-relaxed text-pretty">
       Store a decision, then retrieve it by meaning.
     </p>
     <div class="mt-6 grid gap-4 sm:grid-cols-2">
       <div>
-        <p class="mb-2 text-sm font-semibold text-foreground">Add a memory</p>
+        <p class="text-foreground mb-2 text-sm font-semibold">Add a memory</p>
         <Code code={addMemoryCommand} lang="sh" />
       </div>
       <div>
-        <p class="mb-2 text-sm font-semibold text-foreground">
+        <p class="text-foreground mb-2 text-sm font-semibold">
           Query by meaning
         </p>
         <Code code={queryCommand} lang="sh" />
@@ -132,12 +133,12 @@ const queryCommand = `machine-memory query "package manager" \\
     <h2 class="section-title text-foreground">What it does</h2>
     <div class="mt-6 grid gap-4 sm:grid-cols-2">
       {features.map((feature) => (
-        <article class="rounded-lg bg-card p-5 shadow-sm ring ring-border">
-          <Icon name={feature.icon} class="mb-2.5 block h-6 w-6 text-primary" />
-          <h3 class="m-0 text-base font-semibold leading-snug text-foreground">
+        <article class="bg-card ring-border rounded-lg p-5 shadow-sm ring">
+          <Icon name={feature.icon} class="text-primary mb-2.5 block h-6 w-6" />
+          <h3 class="text-foreground m-0 text-base leading-snug font-semibold">
             {feature.title}
           </h3>
-          <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+          <p class="text-muted-foreground mt-1.5 text-sm leading-relaxed">
             {feature.body}
           </p>
         </article>
@@ -149,14 +150,14 @@ const queryCommand = `machine-memory query "package manager" \\
     <h2 class="section-title text-foreground">Explore the docs</h2>
     <ul class="mt-6 grid list-none gap-x-8 gap-y-4 p-0 sm:grid-cols-2">
       {guides.map((guide) => (
-        <li class="m-0 border-t border-border pt-3">
+        <li class="border-border m-0 border-t pt-3">
           <a
             href={guide.href}
-            class="font-semibold text-foreground no-underline hover:text-primary"
+            class="text-foreground hover:text-primary font-semibold no-underline"
           >
             {guide.title}
           </a>
-          <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
+          <p class="text-muted-foreground mt-1 text-sm leading-relaxed">
             {guide.body}
           </p>
         </li>

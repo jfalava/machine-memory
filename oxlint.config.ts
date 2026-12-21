@@ -1,5 +1,4 @@
 import cloudflare from "@cloudflare/oxlint-config";
-import { recommended } from "@effect/tsgo/oxlint-presets";
 import { defineConfig } from "oxlint";
 import type { DummyRule, DummyRuleMap, OxlintConfig } from "oxlint";
 
@@ -31,23 +30,6 @@ const antiSlopRules: DummyRuleMap = {
   "oxc/no-accumulating-spread": "error",
   "anti-slop/no-module-mocking": "error",
   "anti-slop/require-safety-comment-for-type-assertion": "error",
-};
-
-// Workspaces with a direct `effect` dependency add this plugin and its rules.
-const antiSlopEffect = {
-  jsPlugin: {
-    name: "anti-slop-effect",
-    specifier: new URL(
-      import.meta.resolve("@jfalava/ts-standard/oxlint/effect"),
-    ).pathname,
-  },
-  rules: {
-    "anti-slop-effect/no-manual-effect-error-tag": "error",
-    "anti-slop-effect/no-manual-tag-comparison": "error",
-    "anti-slop-effect/no-manual-tagged-construction": "error",
-    "anti-slop-effect/no-service-constructor-imports": "error",
-    "anti-slop-effect/prefer-effect-match": "error",
-  } satisfies DummyRuleMap,
 };
 
 const builtinRules: DummyRuleMap = {
@@ -151,15 +133,12 @@ const policyRules: DummyRuleMap = {
   "@nkzw/no-instanceof": "off",
   "unicorn/consistent-function-scoping": "off",
   "array-callback-return": "off",
+  // It reads only React's `htmlFor` and reports a plain `<label for>`.
+  "jsx-a11y/label-has-associated-control": "off",
 };
 
 const rules: DummyRuleMap = {
   ...preset.rules,
-  ...recommended.rules,
-  // tsconfig.base.json owns the Effect diagnostic policy and turns these off
-  // (see the reasons there); the preset would report them again as warnings.
-  "effecttsgo/any-unknown-in-error-context": "off",
-  "effecttsgo/schema-class-missing-brand": "off",
   ...builtinRules,
   ...antiSlopRules,
   ...policyRules,
@@ -177,9 +156,7 @@ const testStrictRules = [
 
 const plugins: NonNullable<OxlintConfig["plugins"]> = [
   ...(preset.plugins ?? []),
-  ...(recommended.plugins ?? []),
   "eslint",
-  "react",
   "typescript",
   "unicorn",
   "oxc",
@@ -187,13 +164,19 @@ const plugins: NonNullable<OxlintConfig["plugins"]> = [
   "promise",
 ];
 
-// Strict application base: type-aware linting over @cloudflare/oxlint-config, the @effect/tsgo
-// recommended preset, the anti-slop plugins and this repo's rules, which win where
-// they overlap. Options-free because oxlint accepts `options` only in the root config;
-// workspaces spread this and pass `--type-aware --type-check` on the command line.
+// Strict application base: type-aware linting over @cloudflare/oxlint-config, the anti-slop
+// plugin and this repo's rules, which win where they overlap. Effect's own diagnostics run in
+// typecheck and `--type-check` through tsconfig.base.json's `@effect/language-service` entry.
+// Options-free because oxlint accepts `options` only in the root config; workspaces spread
+// this and pass `--type-aware --type-check` on the command line.
 export const base = defineConfig({
   ...preset,
-  plugins: plugins.filter((plugin, index) => plugins.indexOf(plugin) === index),
+  // No package depends on `react`, so the preset's React plugin, hooks rules included, stays
+  // off: its rules assume React and report Effect's `Tag.use(...)`. Without the plugin, oxlint
+  // ignores the preset's `react/*` entries in `rules`.
+  plugins: plugins.filter(
+    (plugin, index) => plugin !== "react" && plugins.indexOf(plugin) === index,
+  ),
   jsPlugins: [
     ...(preset.jsPlugins ?? []),
     { name: "anti-slop", specifier: antiSlop },
@@ -237,13 +220,6 @@ export const base = defineConfig({
 export const workspaceConfig = defineConfig({
   ...base,
   ignorePatterns: [...agentIgnores, "*.d.ts", "**/*.d.ts"],
-});
-
-// workspaceConfig plus the Effect rules, for workspaces with a direct `effect` dependency.
-export const effectWorkspaceConfig = defineConfig({
-  ...workspaceConfig,
-  jsPlugins: [...(base.jsPlugins ?? []), antiSlopEffect.jsPlugin],
-  rules: { ...rules, ...antiSlopEffect.rules },
 });
 
 export default defineConfig({

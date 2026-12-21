@@ -3,6 +3,7 @@ import {
   getPageSection,
 } from "@cloudflare/nimbus-docs/runtime";
 import type { APIRoute, GetStaticPaths } from "astro";
+
 import { drawCard } from "./_card";
 
 // Prerender every card as a static asset.

@@ -88,6 +88,11 @@ carries does not trigger it either; the refusal and the dry run list those
 under "held elsewhere". Dropped sentences alone are reported, not refused.
 Status memories are snapshots and are always replaced.
 
+An update that drops a name because another memory still holds it checks that
+holder again as it writes. When a concurrent write removed the last other
+holder in between, nothing is written and the update fails as a concurrent
+change; run it again and the guard sees the name is no longer held elsewhere.
+
 `--dry-run` reports the decision per target as `replacement`
 (`action`, `text_overlap`, `orphaned_identifiers`, `held_elsewhere`), with the
 refusal text in `note`, and exits `1` when the real update would be refused.

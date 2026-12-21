@@ -1,15 +1,16 @@
 {
   "name": "@machine-memory/api",
-  "version": "0.31.1",
+  "version": "0.32.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test",
+    "check": "bun run lint && bun run format:check && bun run typecheck && bun run test && bun run models:check",
     "fix": "bun run lint:fix && bun run format",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error",
     "lint:fix": "oxlint --type-aware --type-check --report-unused-disable-directives-severity=error --fix",
+    "models:check": "bun run --bun tla -noTE 'models/*.tla.ts'",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsrs --noEmit"
   },
@@ -27,6 +28,7 @@
     "miniflare": "5.20261201.0-beta",
     "oxfmt": "catalog:build",
     "oxlint": "catalog:build",
+    "tla": "catalog:build",
     "vitest": "catalog:build"
   }
 }

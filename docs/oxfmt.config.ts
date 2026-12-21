@@ -4,14 +4,7 @@ import { fmtBase, skippedDocs } from "../oxfmt.config.ts";
 
 export default defineConfig({
   ...fmtBase,
-  // astro: true,
-  // Prettier formats src/ (see the format script).
-  ignorePatterns: [
-    "src/**",
-    "*.astro",
-    "**/*.astro",
-    "*.mdx",
-    "*.md",
-    ...skippedDocs,
-  ],
+  // `.astro` files format through the optional @astrojs/compiler-rs peer.
+  astro: true,
+  ignorePatterns: ["*.md", ...skippedDocs],
 });

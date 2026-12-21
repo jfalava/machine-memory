@@ -51,13 +51,14 @@ plain `add` applies:
 }
 ```
 
-| Reason                      | The candidate                                          |
-| --------------------------- | ------------------------------------------------------ |
-| `near_duplicate`            | Repeats the active memory in `duplicate_of`.           |
-| `over_size_limit`           | Is over the 2,000-byte limit; `size` says by how much. |
-| `verified_without_evidence` | Claims `verified` and names no evidence kind.          |
-| `not_active`                | Is not a new active memory.                            |
-| `invalid_metadata`, others  | Could not be read as a memory.                         |
+| Reason                      | The candidate                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `near_duplicate`            | Repeats the active memory in `duplicate_of`.                                                     |
+| `over_size_limit`           | Is over the 2,000-byte limit; `size` says by how much.                                           |
+| `verified_without_evidence` | Claims `verified` and names no evidence kind.                                                    |
+| `not_active`                | Is not a new active memory.                                                                      |
+| `concurrent_add`            | Was checked while another memory joined the repository; nothing was written, so import it again. |
+| `invalid_metadata`, others  | Could not be read as a memory.                                                                   |
 
 A written memory keeps the candidate's `source_agent`, the agent that found
 it, and records the reviewing agent as `last_updated_by`. Running the review
