@@ -47,8 +47,16 @@ export type MatchAssessment = {
   readonly matched_in: readonly string[];
 };
 
-const IDENTIFIER_EDGE_PUNCTUATION = /^[\s"'`([{<]+|[\s"'`)\]}>,;:!?.]+$/g;
-const GENERIC_FILE_STEMS = new Set(["index", "main", "mod", "app"]);
+const IDENTIFIER_EDGE_PUNCTUATION = /^[\s"'`([{<]+|[\s"'`()\]}>,;:!?.]+$/g;
+const GENERIC_FILE_STEMS = new Set([
+  "index",
+  "main",
+  "mod",
+  "app",
+  "lib",
+  "__init__",
+  "__main__",
+]);
 const GENERIC_FILE_NAMES = new Set([
   "package.json",
   "package-lock.json",
@@ -111,18 +119,15 @@ export function fileIdentifiers(files: readonly string[]): string[] {
   };
   for (const file of files) {
     const basename = file.split("/").pop() ?? "";
-    const generic = isGenericFile(file);
+    const stem = basename.split(".")[0] ?? "";
+    const generic =
+      isGenericFile(file) || GENERIC_FILE_STEMS.has(stem.toLowerCase());
     // A generic file keeps its full path, which names one file, unless the
     // path is only the name.
     if (!generic || basename !== file) {
       push(file);
     }
-    const stem = basename.split(".")[0] ?? "";
-    if (
-      !generic &&
-      basename.includes(".") &&
-      !GENERIC_FILE_STEMS.has(stem.toLowerCase())
-    ) {
+    if (!generic && basename.includes(".")) {
       push(basename);
     }
   }

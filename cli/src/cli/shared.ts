@@ -687,6 +687,7 @@ export function findMemoryMatches(
   database: MemoryDatabaseApi,
   query: string,
   limit = 3,
+  memoryType?: string,
 ): Effect.Effect<JsonObject[], MemoryDatabaseError> {
   const terms = extractTerms(query);
   const ftsQuery = buildFtsQuery(terms);
@@ -700,10 +701,14 @@ export function findMemoryMatches(
        JOIN memories_fts ON m.id = memories_fts.rowid
        WHERE memories_fts MATCH ?
          AND m.repository = ?
-         AND m.status = 'active'
+         AND m.status = 'active'${memoryType === undefined ? "" : " AND m.memory_type = ?"}
        ORDER BY bm25(memories_fts)
        LIMIT 5`,
-      [ftsQuery, repositoryForCurrentDirectory()],
+      [
+        ftsQuery,
+        repositoryForCurrentDirectory(),
+        ...(memoryType === undefined ? [] : [memoryType]),
+      ],
     )
     .pipe(
       Effect.map((rows) => scoreRowsWithDetails(rows, terms).slice(0, limit)),

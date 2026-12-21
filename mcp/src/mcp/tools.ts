@@ -274,21 +274,21 @@ export function createMemoryServer(
   register(
     "memory_add",
     "add",
-    "Call guide first in a task for the writing conventions. Adds a memory. A plain add is refused, with error code duplicate and existing_id, when an active memory already states nearly the same thing. update_id replaces that memory's content instead, keeping the fields you omit. upsert_match finds the target by topic: a strong match is updated, a weak one is refused with candidates. Replacing content is refused when it drops a path, flag or symbol no other active memory mentions; carry it over, or pass allow_drop when it is obsolete. Content, tags and context together are limited to 2,000 UTF-8 bytes.",
+    "Call guide first in a task for the writing conventions. Adds a memory. A plain add is refused with code duplicate and existing_id when an active memory already states nearly the same thing. Use update_id to replace that memory or upsert_match to find it by topic and type. Changed text clears prior verification and evidence. Keep unique paths, flags and symbols unless obsolete. Content, tags and context together are limited to 2,000 UTF-8 bytes.",
     attributed,
   );
 
   register(
     "memory_update",
     "update",
-    "Updates one memory, by id or by match (the best full-text match). Only the fields given change. content replaces the whole stored text, and is refused when it drops a path, flag or symbol no other active memory mentions or shares almost nothing with the stored text; the error names what would be lost. Content, tags and context together are limited to 2,000 UTF-8 bytes. Semantic search sees the change shortly after the write.",
+    "Updates one memory by id or by match (best full-text hit). Use replace with id and expected_update_count for one phrase, or content for the whole text. Changed text clears verification and evidence unless reasserted together. To verify without sending content, pass expected_update_count from memory_get. The write guard names unique paths, flags or symbols that would be lost. Content, tags and context together are limited to 2,000 UTF-8 bytes.",
     attributed,
   );
 
   register(
     "memory_deprecate",
     "deprecate",
-    "Marks one to 100 memories deprecated, or superseded when superseded_by names their replacement. The records and their history stay.",
+    "Retire one to 100 memories. Pass superseded_by to link a replacement and see which details it omits under dropped, grouped by retired id. History stays available.",
     attributed,
   );
 

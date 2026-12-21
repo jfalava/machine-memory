@@ -300,6 +300,14 @@ export const MemoryDeprecateResultSchema = Schema.Struct({
   superseded_by: Schema.NullOr(Schema.Int),
   requested_ids: Schema.Array(Schema.Int),
   deprecated: Schema.Array(MemoryRowSchema),
+  dropped: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({ id: Schema.Int, ...DroppedDetailsSchema.fields }),
+    ),
+  ).annotateKey({
+    description:
+      "Details missing from the replacement, grouped by retired memory id.",
+  }),
   not_found: Schema.Array(Schema.Int),
   count: Schema.Int,
   review_candidates: Schema.optionalKey(

@@ -1768,7 +1768,7 @@ describe("CLI integration", () => {
     );
     expect(cleared.code).not.toBe(0);
 
-    // Content-only edits keep evidence; omitted flags change nothing.
+    // Reassert the evidence on the exact revision we will restore below.
     expect(
       (
         await runCli(
@@ -1777,6 +1777,10 @@ describe("CLI integration", () => {
           "update",
           id,
           "Shortcuts fire in focused forms",
+          "--certainty",
+          "verified",
+          "--evidence",
+          "observed_implementation",
         )
       ).code,
     ).toBe(0);
@@ -1829,6 +1833,141 @@ describe("CLI integration", () => {
     expect(brief.stdout).toContain(
       "<verified> <evidence:observed_implementation> <gaps:2>",
     );
+  });
+
+  it("chains compact writes and names the recovery step missing from a successor", async () => {
+    const { cwd, dbPath } = await createProject();
+    const run = (...args: string[]) =>
+      runCli(cwd, dbPath, ...args, "--json-min");
+    const recovery = "Restore from backup.json after any failed upload.";
+    const content = `The registryExport() job writes archives nightly. ${recovery}`;
+    const first = await run(
+      "add",
+      content,
+      "--type",
+      "reference",
+      "--upsert-match",
+      "archives",
+    );
+    expect(first.json).toMatchObject({
+      id: 1,
+      update_count: 0,
+      certainty: "inferred",
+    });
+    const edit = await run(
+      "update",
+      "1",
+      "--replace",
+      "registryExport()",
+      "--with",
+      "registrySave()",
+      "--expected-update-count",
+      String(Number(first.json.update_count)),
+    );
+    expect(edit.json).toMatchObject({
+      update_count: 1,
+      dropped: { identifiers: ["registryExport"] },
+    });
+    const updated = await run(
+      "add",
+      content
+        .replace("registryExport", "registrySave")
+        .replace("nightly", "daily"),
+      "--update-id",
+      "1",
+    );
+    expect(updated.json).toMatchObject({
+      mode: "updated",
+      update_count: 2,
+      certainty: "inferred",
+    });
+    const next = await run(
+      "add",
+      "The registrySave() job writes archives daily.",
+      "--create-new",
+    );
+    expect(next.json).toMatchObject({
+      id: 2,
+      update_count: 0,
+      certainty: "inferred",
+    });
+    const retired = await run("deprecate", "1", "--superseded-by", "2");
+    expect(retired.json).toMatchObject({
+      superseded_by: 2,
+      dropped: [{ id: 1, identifiers: ["backup.json"], sentences: [recovery] }],
+    });
+    expect(retired.stderr).toContain("Superseding #1 with #2");
+    expect((await run("get", "1")).json.results?.[0]).toMatchObject({
+      status: "superseded_by",
+      superseded_by: 2,
+    });
+    const cycle = await run("deprecate", "2", "--superseded-by", "1");
+    expect(cycle.code).toBe(1);
+    expect(cycle.json.error).toContain("active memory");
+    expect((await run("get", "2")).json.results?.[0]).toMatchObject({
+      status: "active",
+      update_count: 0,
+    });
+  });
+
+  it("pins literal edits and verification to the read, including after a refused rewrite", async () => {
+    const { cwd, dbPath } = await createProject();
+    const run = (...args: string[]) => runCli(cwd, dbPath, ...args);
+    await run(
+      "add",
+      "Registry backup uses registryExport() nightly. Not built.",
+    );
+    expect(
+      (await run("update", "1", "Registry backup runs nightly.")).code,
+    ).toBe(1);
+    const verify = [
+      "update",
+      "1",
+      "--certainty",
+      "verified",
+      "--evidence",
+      "tested_behavior",
+    ];
+    expect((await run(...verify)).code).not.toBe(0);
+    expect((await run(...verify, "--expected-update-count", "0")).code).toBe(0);
+    const edit = [
+      "update",
+      "1",
+      "--replace",
+      "nightly",
+      "--with",
+      "hourly",
+      "--expected-update-count",
+      "1",
+    ];
+    const preview = await run(...edit, "--dry-run");
+    expect(preview.code).toBe(0);
+    expect(preview.json.targets?.[0]).toMatchObject({
+      content: "Registry backup uses registryExport() hourly. Not built.",
+      certainty: "inferred",
+    });
+    expect((await run(...edit)).json).toMatchObject({
+      content: "Registry backup uses registryExport() hourly. Not built.",
+      certainty: "inferred",
+      evidence: [],
+      update_count: 2,
+    });
+    expect(String((await run(...edit)).json.error)).toContain("update_count 2");
+    expect((await run(...verify, "--expected-update-count", "2")).code).toBe(0);
+    expect(
+      (
+        await run(
+          "add",
+          "Registry backup uses registryExport() weekly. Not built.",
+          "--update-id",
+          "1",
+        )
+      ).code,
+    ).toBe(0);
+    expect((await getMemory(cwd, dbPath, "1")).json).toMatchObject({
+      certainty: "inferred",
+      evidence: [],
+    });
   });
 
   it("reminds a thread of checkpoint --mine after its first write only", async () => {
@@ -2084,17 +2223,10 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("UPDATE mem
       { env: { ...process.env, MACHINE_MEMORY_DB_PATH: dbPath } },
     );
     expect(legacy.code).toBe(0);
-    // Editing content does not re-assert certainty, so legacy rows stay writable.
+    // Metadata edits leave the legacy claim untouched.
     expect(
-      (
-        await runCli(
-          cwd,
-          dbPath,
-          "update",
-          "1",
-          "Legacy verified claim, edited",
-        )
-      ).code,
+      (await runCli(cwd, dbPath, "update", "1", "--add-tags", "area:legacy"))
+        .code,
     ).toBe(0);
     // A legacy backlog, not a new defect: counted, and listed on request.
     const doctor = await runCli(cwd, dbPath, "doctor");
@@ -2179,6 +2311,8 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("UPDATE mem
     // but the reworded sentence names what the dependent relies on.
     expect(updated.json).toEqual({
       id: Number(premiseId),
+      update_count: 1,
+      certainty: "inferred",
       review_candidate_ids: [dependentId],
       size: { bytes: 76, remaining_bytes: 1924 },
     });
@@ -2406,14 +2540,14 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("UPDATE mem
       "cli/src/db.ts",
       "--json-min",
     );
-    // The classification leads: it says what to do with the rest.
+    // Keep actionable flags visible even in truncated output.
     const printed = await runCliStdout(cwd, dbPath, [
       "checkpoint",
       "--files",
       "cli/src/db.ts",
       "--json-min",
     ]);
-    expect(printed.stdout).toMatch(/^\{"repository":"[^"]+","classification":/);
+    expect(printed.stdout).toMatch(/^\{"review":/);
     expect(checkpoint.json["files_source"]).toBe("flag");
     expect(checkpoint.json.files).toEqual(["cli/src/db.ts"]);
     expect(checkpoint.json.recent?.map((row) => row.id)).toEqual([2, id]);
@@ -3200,6 +3334,7 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("PRAGMA use
           tags: ["area:cli", "kind:test"],
           evidence: ["observed_implementation"],
           content: "parity check memory for get output modes",
+          update_count: 0,
         },
       ],
     });

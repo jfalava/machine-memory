@@ -99,8 +99,12 @@ Two numbers decide whether the match is strong:
 - `text_overlap` (0 to 1): the share of terms the record and the new content
   have in common. It must be at least `0.62`.
 
-A record can rank high for the query and still share little with the new
-content. That is a weak match, and `add` refuses it instead of guessing: the
+With `--type`, the topic search only considers that type. For an explicit
+type other than `status`, `add` creates a record if every candidate has
+`text_overlap` below 0.15 and shares no identifiers. The duplicate check
+still applies across types. Use `--update-id` to change a record's type.
+
+For ambiguous matches, `add` refuses the write. The
 error lists up to three candidates with their ID, type, first 120 characters,
 `rank_score`, `text_overlap` and shared identifiers. Read them, then repeat
 the add with `--update-id <id>` when one states the same fact, or with
@@ -111,6 +115,9 @@ includes the passed-over record as `upsert_match` in the response.
 `--force` flag, which is no longer accepted.
 
 ## Replacing content
+
+Changing the text clears old evidence and resets `verified` to `inferred`.
+To verify the new text, include `--certainty verified` and `--evidence` in the same write.
 
 `--update-id` and a strong `--upsert-match` replace the stored content, so
 they are subject to the same guard as [`update`](/machine/update#replacement-guard):
@@ -187,6 +194,7 @@ and `--json-min` summaries include `evidence` plus a `validation_gap_count`.
 `--from-file` and inline content are mutually exclusive. `--brief`,
 `--json-min`, and `--quiet` select smaller responses; `--brief` reports
 `related_count` instead of the `related` list.
+`--json-min` includes `certainty` and `update_count` for both creates and updates. Use that count to pin the next edit.
 
 ## Size limit
 

@@ -74,7 +74,7 @@ describe("evidence metadata", () => {
     ).toBeUndefined();
     expect(
       evidenceWriteError(
-        { certainty: "verified" },
+        { certainty: "verified", expected_update_count: 0 },
         { certainty: "inferred", evidence: ["verified_mechanism"] },
       ),
     ).toBeUndefined();

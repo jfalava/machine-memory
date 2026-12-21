@@ -316,11 +316,11 @@ export const MemoryAddArgsInputSchema = Schema.Struct({
   }),
   upsert_match: optionalString.annotateKey({
     description:
-      "Topic query that resolves an existing memory. A strong match is updated with this content; a weak match refuses the write and lists the candidates. Omit it with update_id or create_new.",
+      "Find a record by topic, within memory_type when supplied. Strong matches update. For an explicit non-status type, unrelated candidates with overlap below 0.15 and no shared identifiers allow creation. An ambiguous weak match refuses the write and lists candidates.",
   }),
   update_id: Schema.optionalKey(memoryId).annotateKey({
     description:
-      "Id of the active memory this content replaces: the same topic, restated. Fields you omit keep their stored values. Cannot be combined with upsert_match or create_new.",
+      "Id of the active memory to restate or reclassify. Changed text clears prior evidence and verification. Cannot be combined with upsert_match or create_new.",
   }),
   create_new: optionalBoolean.annotateKey({
     description:
@@ -389,7 +389,13 @@ export const MemoryUpdateArgsSchema = Schema.Struct({
   }),
   content: Schema.optionalKey(MemoryContentSchema).annotateKey({
     description:
-      "The whole new content. Omit it to change only the other fields; the stored content is then kept.",
+      "The whole new content. Changing text clears old evidence and removes verified certainty unless you supply both again.",
+  }),
+  replace: Schema.optionalKey(
+    Schema.Struct({ old_str: Schema.String, new_str: Schema.String }),
+  ).annotateKey({
+    description:
+      "Replace one unique literal phrase. Pass id and expected_update_count from get instead of sending content. To rename a symbol without allow_drop, give just the old and new identifiers.",
   }),
   allow_drop: allowDropField,
   tags: optionalList(
@@ -433,7 +439,7 @@ export const MemoryUpdateArgsSchema = Schema.Struct({
     description: "Expire after N days. Only valid for status memories.",
   }),
   superseded_by: Schema.optionalKey(positiveInt).annotateKey({
-    description: "Id of the memory that supersedes this one.",
+    description: "Id of the active memory that supersedes this one.",
   }),
   expected_update_count: Schema.optionalKey(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -511,7 +517,7 @@ export const MemoryDeprecateArgsSchema = Schema.Struct({
   ids: memoryIds,
   superseded_by: Schema.optionalKey(memoryId).annotateKey({
     description:
-      "Id of the canonical memory replacing every target. Omit to mark targets deprecated without a replacement.",
+      "Id of the active memory replacing every target in this repository. Omit to mark targets deprecated without a replacement.",
   }),
   source_agent: sourceAgentField,
 });

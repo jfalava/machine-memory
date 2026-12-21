@@ -67,6 +67,29 @@ export function memoryContentError(content: string): string | undefined {
   return undefined;
 }
 
+/** A literal edit must identify one occurrence, including overlapping matches. */
+export function replaceContent(
+  stored: string,
+  edit: { readonly old_str: string; readonly new_str: string },
+) {
+  const start = stored.indexOf(edit.old_str);
+  if (
+    !edit.old_str ||
+    start < 0 ||
+    stored.indexOf(edit.old_str, start + 1) !== -1
+  ) {
+    return {
+      error:
+        "The text to replace must occur exactly once. Read the memory and include enough surrounding text to identify it.",
+    };
+  }
+  const content =
+    stored.slice(0, start) +
+    edit.new_str +
+    stored.slice(start + edit.old_str.length);
+  return { content, error: memoryContentError(content) };
+}
+
 /** Memory content that is not blank and not a coerced missing value. */
 export const MemoryContentSchema = Schema.String.check(
   Schema.makeFilter(

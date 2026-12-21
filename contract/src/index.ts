@@ -23,6 +23,7 @@ export {
   MemorySummarySchema,
   StoredMemoryRowSchema,
   memoryContentError,
+  replaceContent,
   isoTimestamp,
   normalizeStoredMemoryRow,
   sqliteTimestamp,
@@ -75,6 +76,7 @@ export {
   StoredEvidenceFieldsSchema,
   ValidationGapsSchema,
   evidenceWriteError,
+  replacementDefaults,
 } from "./evidence";
 export {
   MATCH_THRESHOLDS,
@@ -141,7 +143,9 @@ export {
   reviewNames,
   selectReviewCandidates,
   sharedIdentifiers,
+  successorClause,
   upsertRefusal,
+  unrelatedUpsertCandidates,
   type AddIntentHints,
   type DuplicateMatch,
   type NameHolders,

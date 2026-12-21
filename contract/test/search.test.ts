@@ -65,6 +65,28 @@ describe("search match assessment", () => {
     ).toEqual(["cli/src/cli/shared.ts", "shared.ts", "contract/src/index.ts"]);
   });
 
+  it.each(["lib.rs", "__init__.py", "index.ts", "main.go"])(
+    "requires a path for a strong file match on %s",
+    (name) => {
+      const path = `crates/core/src/${name}`;
+      expect(fileIdentifiers([name])).toEqual([]);
+      const query = {
+        scope: "files" as const,
+        identifiers: fileIdentifiers([path]),
+        queryTerms: extractPathTerms([path]),
+      };
+      const unrelated = assessMatch({
+        ...query,
+        text: `unrelated/widget/${name}`,
+      });
+      expect(unrelated.match_strength).not.toBe("strong");
+      expect(unrelated.exact_matches).toEqual([]);
+      expect(assessMatch({ ...query, text: path }).match_strength).toBe(
+        "strong",
+      );
+    },
+  );
+
   it("labels exact identifier hits strong even with low term coverage", () => {
     const match = assessMatch({
       queryTerms: ["search", "limit", "max", "semantic"],

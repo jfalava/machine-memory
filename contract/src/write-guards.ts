@@ -136,6 +136,22 @@ export function nameHoldersQuery(input: {
   };
 }
 
+/** Recheck the successor inside the write so two concurrent retirements cannot point at each other. */
+export function successorClause(
+  repository: string,
+  id: number | null | undefined,
+  revision?: number,
+) {
+  if (id === undefined || id === null) {
+    return { sql: "", params: [] };
+  }
+  return {
+    sql: ` AND EXISTS (SELECT 1 FROM memories successor WHERE successor.repository = ? AND successor.id = ? AND successor.status = 'active' AND successor.superseded_by IS NULL${revision === undefined ? "" : " AND successor.update_count = ?"})`,
+    params:
+      revision === undefined ? [repository, id] : [repository, id, revision],
+  };
+}
+
 /**
  * A WHERE condition for the update itself: every name the replacement drops
  * because other records hold it (ReplacementAssessment.held_names) is still
@@ -392,6 +408,18 @@ function replacementRefusal(
   return `Update of memory ${input.id} refused: ${reasons.join(", and ")}.${held} Nothing was written. If the stored details still hold, carry them over. If this is a different fact, add it as a new record and deprecate ${input.id} when it is obsolete. If the dropped details are obsolete, repeat the write with ${input.allowDropHint}.`;
 }
 
+/** A pinned edit naming one identifier on each side acknowledges only that rename. */
+function renamedIdentifier(
+  edit: { old_str: string; new_str: string } | undefined,
+) {
+  if (!edit || /[\s,|]/.test(edit.old_str + edit.new_str)) {
+    return undefined;
+  }
+  const [before] = namesOf(edit.old_str);
+  const [after] = namesOf(edit.new_str);
+  return before && after && before !== after ? before : undefined;
+}
+
 /**
  * Whether new content may replace the stored content of a durable record. It
  * is refused when it drops a name no other active record carries, or when it
@@ -404,6 +432,7 @@ export function assessReplacement(input: {
   readonly next: string;
   readonly memoryType: MemoryType;
   readonly holders: NameHolders;
+  readonly replace?: { old_str: string; new_str: string } | undefined;
   readonly allowDrop: boolean;
   /** How the caller overrides the refusal, such as `--allow-drop`. */
   readonly allowDropHint: string;
@@ -424,15 +453,24 @@ export function assessReplacement(input: {
       identifier: storedSpelling(input.previous, name),
       ids: (input.holders.get(name) ?? []).slice(0, HOLDER_IDS_SHOWN),
     }));
+  const renamed = renamedIdentifier(input.replace);
+  const unacknowledged = orphaned.filter(
+    (name) => name.toLowerCase() !== renamed,
+  );
   const refuse =
-    guarded && !input.allowDrop && (orphaned.length > 0 || differentFact);
+    guarded && !input.allowDrop && (unacknowledged.length > 0 || differentFact);
   return {
     action: refuse ? "refuse" : "update",
     text_overlap: overlap,
     orphaned_identifiers: orphaned,
     held_elsewhere: held,
     refusal: refuse
-      ? replacementRefusal(input, { orphaned, held, differentFact, overlap })
+      ? replacementRefusal(input, {
+          orphaned: unacknowledged,
+          held,
+          differentFact,
+          overlap,
+        })
       : undefined,
     held_names:
       refuse || input.allowDrop
@@ -489,6 +527,22 @@ export type UpsertCandidate = {
   readonly content_head: string;
   readonly shared_identifiers: readonly string[];
 };
+
+/** Status snapshots can change every word while still tracking the same work. */
+export function unrelatedUpsertCandidates(
+  candidates: readonly UpsertCandidate[],
+  requestedType: string | undefined,
+): boolean {
+  return (
+    requestedType !== undefined &&
+    requestedType !== "status" &&
+    candidates.every(
+      (candidate) =>
+        candidate.text_overlap < REPLACEMENT_MIN_OVERLAP &&
+        candidate.shared_identifiers.length === 0,
+    )
+  );
+}
 
 /** Names the stored content and the new content both mention. */
 export function sharedIdentifiers(stored: string, next: string): string[] {

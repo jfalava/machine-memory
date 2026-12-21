@@ -15,6 +15,8 @@ import {
   embeddingBudgetMessage,
   embeddingSizeReport,
   evidenceWriteError,
+  replacementDefaults,
+  replaceContent,
   refsError,
   refsForAdd,
   extractQueryIdentifiers,
@@ -25,6 +27,7 @@ import {
   nameHoldersQuery,
   namesStillHeldCondition,
   nearDuplicate,
+  successorClause,
   NEWEST_MEMORY_ID_SQL,
   noMemoryAddedSinceCondition,
   CONCURRENT_ADD_REFUSAL,
@@ -42,6 +45,7 @@ import {
   sharedIdentifiers,
   StoredMemoryRowSchema,
   upsertRefusal,
+  unrelatedUpsertCandidates,
   sqliteTimestamp,
 } from "@machine-memory/contract";
 import type {
@@ -132,6 +136,7 @@ const findProductMatches = (
   ctx: ApiContext,
   repository: string,
   query: string,
+  memory_type?: MemoryType,
 ) =>
   Effect.gen(function* () {
     const terms = extractTerms(query);
@@ -143,7 +148,7 @@ const findProductMatches = (
       ctx,
       ftsQuery,
       repository,
-      { status: "active" },
+      { status: "active", memory_type },
       5,
     );
     return scoreMemoryRows(rows, {
@@ -163,6 +168,7 @@ const guardReplacement = (
   existing: MemoryRow,
   next: string,
   allowDrop: boolean,
+  replace?: { old_str: string; new_str: string },
 ) =>
   Effect.gen(function* () {
     const names = droppedNames(existing.content, next);
@@ -182,6 +188,7 @@ const guardReplacement = (
           : yield* ctx.sql.unsafe<JsonObject>(query.sql, query.params),
       ),
       allowDrop,
+      replace,
       allowDropHint: "allow_drop true",
     });
     if (assessment.refusal !== undefined) {
@@ -527,17 +534,21 @@ const upsertProspective = (
  */
 const applyStrongUpsert = (
   ctx: ApiContext,
-  input: ProductRequest<"add">,
+  request: ProductRequest<"add">,
   targetId: number,
   info: UpsertMatchInfo | undefined,
 ) =>
   Effect.gen(function* () {
     const existing = yield* upsertTarget(
       ctx,
-      input.repository,
+      request.repository,
       targetId,
       info !== undefined,
     );
+    const input = {
+      ...replacementDefaults(existing, request.content),
+      ...request,
+    };
     const prospective = upsertProspective(existing, input);
     const refs = refsForAdd(input, existing.refs);
     const invalid =
@@ -609,6 +620,7 @@ const upsertProductAdd = (
       ctx,
       args.repository,
       upsertQuery,
+      input.memory_type,
     );
     const candidates = matches.map((match): UpsertMatchInfo => ({
       id: match.row.id,
@@ -626,7 +638,9 @@ const upsertProductAdd = (
     const decision = decideUpsert({
       match: best,
       minScore: args.upsert_threshold,
-      createNew: args.create_new === true,
+      createNew:
+        args.create_new === true ||
+        unrelatedUpsertCandidates(candidates, input.memory_type),
     });
     if (decision === "refuse") {
       return yield* badRequest(
@@ -723,9 +737,10 @@ const persistProductUpdate = (
         targetId,
         outcome.heldNames,
       );
+      const successor = successorClause(input.repository, input.superseded_by);
       const rowData = yield* ctx.d1
         .prepare(
-          `UPDATE memories SET ${update.sql} WHERE repository = ? AND id = ? AND update_count = ?${outcome.matched !== undefined ? " AND status = 'active'" : ""}${held.sql} RETURNING *`,
+          `UPDATE memories SET ${update.sql} WHERE repository = ? AND id = ? AND update_count = ?${outcome.matched !== undefined ? " AND status = 'active'" : ""}${held.sql}${successor.sql} RETURNING *`,
         )
         .bind(
           ...update.params,
@@ -733,6 +748,7 @@ const persistProductUpdate = (
           targetId,
           existing.update_count,
           ...held.params,
+          ...successor.params,
         )
         .first<JsonObject>();
       if (rowData === null) {
@@ -774,16 +790,34 @@ const updatedRefs = (existing: MemoryRow, input: ProductRequest<"update">) =>
     return edit.refs;
   });
 
-/**
- * The request with add and remove edits applied to the stored tags,
- * validation gaps and refs, so the rest of the update sees whole replacement
- * values.
- */
+const updatedContent = (existing: MemoryRow, input: ProductRequest<"update">) =>
+  Effect.gen(function* () {
+    if (input.replace === undefined) {
+      return input.content;
+    }
+    if (
+      input.content !== undefined ||
+      input.id === undefined ||
+      input.expected_update_count === undefined
+    ) {
+      return yield* badRequest(
+        "replace requires id and expected_update_count, without content.",
+      );
+    }
+    const edit = replaceContent(existing.content, input.replace);
+    if (edit.error !== undefined) {
+      return yield* badRequest(edit.error);
+    }
+    return edit.content;
+  });
+
+/** Resolve partial edits before applying the same guards as whole replacements. */
 const withStoredEdits = (
   existing: MemoryRow,
   input: ProductRequest<"update">,
 ) =>
   Effect.gen(function* () {
+    const content = yield* updatedContent(existing, input);
     const editsTags =
       input.add_tags !== undefined || input.remove_tags !== undefined;
     const editsGaps =
@@ -808,7 +842,9 @@ const withStoredEdits = (
     }
     const refs = yield* updatedRefs(existing, input);
     return {
+      ...replacementDefaults(existing, content),
       ...input,
+      content,
       tags: editsTags
         ? editTags(existing.tags, {
             add: input.add_tags,
@@ -828,10 +864,6 @@ const assertUpdatable = (
   matched: MatchedUpdateTarget | undefined,
 ) =>
   Effect.gen(function* () {
-    const invalid = validateUpdateFields(existing, existing.id, input);
-    if (invalid !== undefined) {
-      return yield* badRequest(invalid);
-    }
     if (matched !== undefined && existing.status !== "active") {
       return yield* conflict("Match is no longer active; retry.");
     }
@@ -843,14 +875,20 @@ const assertUpdatable = (
         `Memory ${existing.id} has update_count ${existing.update_count}, not the expected ${input.expected_update_count}; read it again before updating.`,
       );
     }
-    if (
-      input.superseded_by !== undefined &&
-      !(yield* fetchProductRow(ctx, input.repository, input.superseded_by))
-    ) {
+    if (input.superseded_by !== undefined) {
+      yield* activeSuccessor(ctx, input.repository, input.superseded_by);
+    }
+  });
+
+const activeSuccessor = (ctx: ApiContext, repository: string, id: number) =>
+  Effect.gen(function* () {
+    const row = yield* fetchProductRow(ctx, repository, id);
+    if (row?.status !== "active" || row.superseded_by !== null) {
       return yield* badRequest(
-        "Replacement must exist in the same repository.",
+        `Replacement #${id} must be active in this repository. Read it and follow its superseded_by link if present.`,
       );
     }
+    return row;
   });
 
 const applyProductUpdate = (
@@ -864,8 +902,12 @@ const applyProductUpdate = (
     if (!existing) {
       return yield* memoryNotFound(ctx, targetId, request.repository);
     }
+    yield* assertUpdatable(ctx, existing, request, matched);
     const input = yield* withStoredEdits(existing, request);
-    yield* assertUpdatable(ctx, existing, input, matched);
+    const invalid = validateUpdateFields(existing, targetId, input);
+    if (invalid !== undefined) {
+      return yield* badRequest(invalid);
+    }
     const size = embeddingSizeReport(
       prospectiveUpdateDocument(existing, input),
     );
@@ -880,6 +922,7 @@ const applyProductUpdate = (
             existing,
             input.content,
             input.allow_drop === true,
+            request.replace,
           );
     return yield* persistProductUpdate(ctx, input, targetId, existing, {
       size,
@@ -894,23 +937,46 @@ const deprecateProductRows = (
   ids: readonly number[],
   change: {
     readonly status: "deprecated" | "superseded_by";
-    readonly supersededBy: number | null;
+    readonly replacement: MemoryRow | null;
     readonly writer: string;
   },
 ) =>
   Effect.gen(function* () {
+    const successorId = change.replacement?.id ?? null;
+    const successor = successorClause(
+      repository,
+      successorId,
+      change.replacement?.update_count,
+    );
     const rows = yield* ctx.d1
       .prepare(
-        `UPDATE memories SET status = ?, superseded_by = ?, last_updated_by = ?, updated_at = datetime('now'), update_count = COALESCE(update_count, 0) + 1 WHERE repository = ? AND id IN (SELECT value FROM json_each(?)) RETURNING *`,
+        `UPDATE memories SET status = ?, superseded_by = ?, last_updated_by = ?, updated_at = datetime('now'), update_count = COALESCE(update_count, 0) + 1 WHERE repository = ? AND id IN (SELECT value FROM json_each(?))${successor.sql} RETURNING *`,
       )
       .bind(
         change.status,
-        change.supersededBy,
+        successorId,
         change.writer,
         repository,
         JSON.stringify(ids),
+        ...successor.params,
       )
       .all<JsonObject>();
+    if (change.replacement && !rows.results.length) {
+      const current = yield* fetchProductRow(
+        ctx,
+        repository,
+        change.replacement.id,
+      );
+      if (
+        current?.update_count !== change.replacement.update_count ||
+        current.status !== "active" ||
+        current.superseded_by !== null
+      ) {
+        return yield* conflict(
+          `Replacement #${change.replacement.id} changed. Read it again before retiring these memories.`,
+        );
+      }
+    }
     const deprecated = rows.results.map(toProductRow);
     const changed = new Set(deprecated.map((row) => row.id));
     const notFoundIds = ids.filter((id) => !changed.has(id));
@@ -981,6 +1047,14 @@ export const productWriteHandlers = (
           "Provide either the numeric id or a match query, not both.",
         );
       }
+      if (
+        matchQuery !== undefined &&
+        input.expected_update_count !== undefined
+      ) {
+        return yield* badRequest(
+          "Use the numeric id with expected_update_count. A topic can match a different record with the same count.",
+        );
+      }
       const target = yield* resolveUpdateTarget(
         ctx,
         input.repository,
@@ -1037,6 +1111,10 @@ export const productWriteHandlers = (
           "The historical replacement no longer exists in this repository.",
         );
       }
+      const successor = successorClause(
+        input.repository,
+        history.superseded_by,
+      );
       const size = embeddingSizeReport(history);
       if (history.status === "active" && !size.within_budget) {
         return yield* badRequest(
@@ -1045,7 +1123,7 @@ export const productWriteHandlers = (
       }
       const rowData = yield* ctx.d1
         .prepare(
-          `UPDATE memories SET content = ?, tags = ?, context = ?, memory_type = ?, status = ?, superseded_by = ?, source_agent = ?, last_updated_by = 'restore', update_count = COALESCE(update_count, 0) + 1, certainty = ?, refs = ?, expires_after_days = ?, evidence = ?, validation_gaps = ?, created_at = ?, updated_at = datetime('now') WHERE repository = ? AND id = ? AND update_count = ? RETURNING *`,
+          `UPDATE memories SET content = ?, tags = ?, context = ?, memory_type = ?, status = ?, superseded_by = ?, source_agent = ?, last_updated_by = 'restore', update_count = COALESCE(update_count, 0) + 1, certainty = ?, refs = ?, expires_after_days = ?, evidence = ?, validation_gaps = ?, created_at = ?, updated_at = datetime('now') WHERE repository = ? AND id = ? AND update_count = ?${successor.sql} RETURNING *`,
         )
         .bind(
           history.content,
@@ -1067,10 +1145,13 @@ export const productWriteHandlers = (
           input.repository,
           input.id,
           input.expected_update_count,
+          ...successor.params,
         )
         .first<JsonObject>();
       if (rowData === null) {
-        return yield* conflict("Memory changed concurrently; retry.");
+        return yield* conflict(
+          "Read the current memory again. The revision must match and any historical replacement must still be active.",
+        );
       }
       return {
         written_to: input.repository,
@@ -1128,19 +1209,15 @@ export const productWriteHandlers = (
         supersededBy === null
           ? ("deprecated" as const)
           : ("superseded_by" as const);
-      if (
-        supersededBy !== null &&
-        !(yield* fetchProductRow(ctx, input.repository, supersededBy))
-      ) {
-        return yield* badRequest(
-          "Replacement must exist in the same repository.",
-        );
-      }
+      const replacement =
+        supersededBy === null
+          ? null
+          : yield* activeSuccessor(ctx, input.repository, supersededBy);
       const { deprecated, notFound: notFoundIds } = yield* deprecateProductRows(
         ctx,
         input.repository,
         requestedIds,
-        { status, supersededBy, writer: writerOf(input.source_agent) },
+        { status, replacement, writer: writerOf(input.source_agent) },
       );
       const reviewCandidates = yield* fetchReviewCandidates(
         ctx,
@@ -1161,6 +1238,15 @@ export const productWriteHandlers = (
         not_found: notFoundIds,
         count: deprecated.length,
       };
+      if (replacement) {
+        const dropped = deprecated.flatMap(({ id, content }) => {
+          const details = droppedDetails(content, replacement.content);
+          return hasDroppedDetails(details) ? [{ id, ...details }] : [];
+        });
+        if (dropped.length > 0) {
+          Object.assign(result, { dropped });
+        }
+      }
       if (reviewCandidates.length > 0) {
         Object.assign(result, { review_candidates: reviewCandidates });
       }

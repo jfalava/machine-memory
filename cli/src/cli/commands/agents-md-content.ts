@@ -9,7 +9,7 @@ const MEMORY_BLOCK_END = "<!-- machine-memory:end -->";
  * checkouts that still carry an older block are told to run `init` again. A
  * block without a version line predates versions and counts as 1.
  */
-export const MEMORY_BLOCK_VERSION = 7;
+export const MEMORY_BLOCK_VERSION = 8;
 
 export type AgentsMemoryBackend = "local" | "remote" | "mcp";
 
@@ -44,7 +44,8 @@ function cliTerms(flag: "--local" | "--remote"): BlockTerms {
     refs: "`--refs` (`stale` checks them)",
     size: '`machine-memory size "<text>"`, or `--dry-run` on `add` and `update`',
     update: `\`machine-memory update <id> "<whole new content>" ${flag}\``,
-    metadataUpdate: "Leave the content out",
+    metadataUpdate:
+      "For `--replace <old> --with <new>` or verification without text, pass `--expected-update-count` from `get`.",
     add: `\`machine-memory add "<content>" --upsert-match "<topic>" --type <type> ${flag}\``,
     lossReport:
       "`dropped` or `review_candidates` (also on stderr, in a `machine-memory:` line)",
@@ -63,7 +64,8 @@ const MCP_TERMS: BlockTerms = {
   refs: "`refs`",
   size: "`memory_size` with the content, tags and context",
   update: "`memory_update` (`id` and the whole new `content`)",
-  metadataUpdate: "Omit `content`",
+  metadataUpdate:
+    "For `replace: {old_str, new_str}` or verification without text, pass `expected_update_count` from `memory_get`.",
   add: "`memory_add` and `upsert_match`",
   lossReport: "`dropped` or `review_candidates`",
   evidence: "`certainty: verified` requires `evidence`",
@@ -88,10 +90,10 @@ export function agentsMdContent(backend: AgentsMemoryBackend): string {
     "- When the user's instruction contradicts a stored record, follow the user and update the record.",
     `- Write one fact per record, start it with the command, path or identifier it is about, and name its sources in ${terms.refs}. Store decisions, constraints, preferences, references and gotchas. Put delivery state in one \`status\` record with ${terms.expiry}. Leave out pixel values, UI state and deploy outcomes, and put facts about one machine in that machine's guidance file.`,
     `- Check size before writing: ${terms.size}.`,
-    `- Change a record with ${terms.update}. It replaces the content, so read the record first and keep the details that still hold. ${terms.metadataUpdate} to change only tags, type or certainty. Create one with ${terms.add}, which updates a strong match instead of adding a duplicate.`,
+    `- With ${terms.update}, read the record first and keep the details that still hold. ${terms.metadataUpdate} Changed text clears verification and evidence. ${terms.add} updates strong matches.`,
     `- When a write reports ${terms.lossReport}, restore details dropped by mistake, and update or deprecate the listed records that rely on what you changed.`,
     `- ${terms.evidence}: \`user_requirement\`, \`observed_implementation\`, \`verified_mechanism\` or \`tested_behavior\`. Reading the code proves only \`observed_implementation\`.`,
-    "- When delegating, scan once and pass the record ids to child agents. Children return findings with their evidence; the parent writes them.",
+    "- Pass record ids to child agents. They return findings with evidence; the parent writes them.",
     `- Before the final response, ${terms.checkpoint} add, update or deprecate records for what the task established.`,
     "",
     "Project preference: replace obsolete systems when practical; preserve backwards compatibility only when it is explicitly required.",

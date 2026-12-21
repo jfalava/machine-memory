@@ -68,17 +68,17 @@ export function helpPayload() {
       generic_files:
         "suggest/sweep: the manifests and lockfiles among the files. Their names were not searched, so an empty result for them does not mean nothing is recorded.",
       evidence:
-        "Kinds of evidence behind a claim (see enums.evidence); [] means unspecified. add/update reject --certainty verified without at least one kind. Legacy verified rows keep their certainty until re-asserted; doctor lists them as verified_without_evidence. Not embedded.",
+        "Kinds of evidence behind a claim (see enums.evidence); [] means unspecified. Changed text clears prior evidence. --certainty verified requires evidence. To verify stored text without resending it, pass --expected-update-count from get. Not embedded.",
       validation_gaps:
         "Known limits of a claim's validation, e.g. unconfirmed intent or untested platforms. --validation-gaps takes one plain-text gap or a JSON array and replaces the stored gaps; none clears. update --add-gap and --remove-gap change single gaps. Not embedded. --json-min reports validation_gap_count.",
       dropped:
-        "update/diff/add --upsert-match/add --update-id: identifiers and sentences of the old content that the new content no longer carries. Updates replace the whole content, so carry valid details over or confirm they are obsolete.",
+        "update/diff/add --upsert-match/add --update-id: identifiers and sentences the new text no longer carries. Restore valid details or confirm they are obsolete.",
       review_candidates:
         "update/deprecate/add --upsert-match: up to five other active records that may rely on what the write changed or retired. Each one refers to the changed memory by id (cites true), or names at least two paths, flags or symbols of the changed text that at most three other records each mention (shared_identifiers). An update counts only the sentences it removed or reworded, so an update that only adds lists none. They are candidates: read each one, and update or deprecate it only when it relies on what changed. Minimal output lists review_candidate_ids.",
       results:
         "get, query, list, suggest, sweep and export all print one object: repository, count, the fields of that command, then results, an array even for one memory or none. The output mode changes only what each result carries: the whole memory by default, a summary with --json-min, the id alone with --quiet. --brief prints one text line per memory instead.",
       snippet:
-        "First 140 characters of content in --json-min summaries, for triage before a full get. get --json-min carries the whole content instead.",
+        "Up to 140 characters around a matching identifier or term, otherwise the start of the content. get --json-min returns the whole content and update_count.",
       repository:
         "The repository slug a read ran against; the first field of every read's output.",
       source_agent:
@@ -104,7 +104,7 @@ export function helpPayload() {
       help: "help [<command>|workflow]: this catalog, one command, or the memory workflow in full (scan, what to store, writes, evidence, delegation, checkpoint).",
       add: {
         usage: ADD_USAGE,
-        notes: `A plain add is refused when an active memory already states nearly the same thing (text_overlap at or above ${NEAR_DUPLICATE_THRESHOLD}); the error names that memory. --update-id <id> replaces that memory's content and keeps the fields you omit. --create-new says you read the existing memories and this is a different fact. --upsert-match <query> finds the target by topic: a strong match (rank_score at or above --upsert-threshold <0-100>, default ${UPSERT_DEFAULT_MIN_SCORE}, and text_overlap at or above ${UPSERT_MIN_SIMILARITY}) is updated in place, a weak match is refused with up to three candidates, and no match creates a record. Replacing content is refused when it drops a path, flag or symbol that no other active memory mentions; carry the detail over, or pass --allow-drop when it is obsolete. --dry-run prints the action the real write takes (update, create or refuse), the reason for a refusal in note, and the size report, without writing; it exits 1 when the write would be refused. --path takes one path or several separated by commas, and adds them to the refs. Content that is empty, 'null' or 'undefined' is refused.`,
+        notes: `A plain add refuses near duplicates (text_overlap at or above ${NEAR_DUPLICATE_THRESHOLD}). Use --update-id <id> to restate or reclassify a record, or --create-new for a distinct fact. --upsert-match <query> searches within --type when supplied. Strong matches update in place (rank_score at or above --upsert-threshold <0-100>, default ${UPSERT_DEFAULT_MIN_SCORE}, and text_overlap at or above ${UPSERT_MIN_SIMILARITY}). No match creates a record. With an explicit non-status type, creation also proceeds when all candidates have overlap below ${REPLACEMENT_MIN_OVERLAP} and no shared identifiers. Ambiguous matches refuse with up to three candidates. Changed text clears old evidence and verification. Preserve unique paths, flags and symbols or pass --allow-drop when obsolete. --dry-run prints the action, refusal reason and size report, exiting 1 on refusal. --path adds comma-separated paths to refs.`,
       },
       query: {
         usage: `query <search_term> [--tags <tag>] [--type <memory_type>] [--certainty <certainty>] [--include-deprecated] [--limit <n>] [--semantic|--hybrid] [--explain-score]${DATABASE_BACKEND_USAGE} [--brief|--json-min|--quiet]`,
@@ -131,7 +131,7 @@ export function helpPayload() {
       },
       update: {
         usage: UPDATE_USAGE,
-        notes: `Only the fields you give change. Leave the content out to change only metadata, on one id or several: update 5,6 --type decision. --add-tags and --remove-tags edit the stored tags, --add-gap and --remove-gap edit the stored validation gaps, and --clear-context empties the context; --tags, --context and --validation-gaps replace the stored value instead. Content replaces the whole stored content of exactly one memory. It is refused when it drops a path, flag or symbol that no other active memory mentions, or shares less than ${REPLACEMENT_MIN_OVERLAP} of its terms with the stored content: carry the detail over, add a new memory when this is a different fact, or pass --allow-drop when the detail is obsolete. --expected-update-count <n> refuses the update when the stored update_count differs from the one you read. --dry-run prints the size report, dropped details and the replacement decision without writing, and exits 1 when the write would be refused. A content change returns dropped and review_candidates, and reports them on stderr. Content that is empty, 'null' or 'undefined' is refused. Accepts --brief|--json-min|--quiet.`,
+        notes: `For one phrase use update <id> --replace <old> --with <new> --expected-update-count <n>. The old text must occur exactly once. Otherwise content replaces the whole text of one memory. Changed text clears prior evidence and verification. To keep it verified, supply --certainty verified and --evidence together. To verify without content, pass --expected-update-count from get. Leave content out to edit metadata on one or several ids: update 5,6 --type decision. --add-tags and --remove-tags edit tags, --add-gap and --remove-gap edit gaps, and --clear-context empties context. --dry-run reports size and dropped details and exits 1 on refusal. Preserve unique names or pass --allow-drop when obsolete. A content change reports dropped and review_candidates.`,
       },
       restore: {
         usage: `restore <id> --revision <revision_id> --expected-update-count <n>${DATABASE_BACKEND_USAGE} [--brief|--json-min|--quiet]`,
@@ -160,7 +160,7 @@ export function helpPayload() {
       checkpoint: {
         usage: `checkpoint [--files "src/a.ts,src/b.ts" | --files-json '[...]'] [--query <search_term>] [--since <ISO date>] [--limit <n>] [--by <writer> | --mine] [--last-commit]${DATABASE_BACKEND_USAGE} [--brief|--json-min|--quiet]`,
         description:
-          "End-of-task review: the five-way classification with commands, memories written since --since (default 12 hours ago), memories related to the touched files, and review flags. files_source says where the files came from: flag, working_tree (changed and untracked files), last_commit (only with --last-commit, for a task that already committed), or none, when the tree is clean and no related memories were looked up.",
+          "Review flags come first, followed by recent writes (default 12 hours), related memories and five classification actions. --json-min shortens actions. files_source is flag, working_tree, last_commit (with --last-commit), or none when no files were selected. Check files_note for incomplete Git results.",
       },
       verify: { usage: `verify <id> <fact>${DATABASE_BACKEND_USAGE}` },
       diff: {
@@ -429,9 +429,9 @@ function workflowHelpPayload(): JsonObject {
     write: [
       'Check size first: size "<text>" or --dry-run on add and update; both exit 1 when over budget and name the deficit. See embedding_budget in machine-memory help.',
       'Change a record with update <id> "<whole new content>" <backend>, or update --match "<topic>" when the id is unknown. Content replaces the whole stored content: read the record first and carry over the details that still hold, such as source paths, versions and caveats. --expected-update-count <n> refuses the update when the record changed since you read it.',
-      "Change only metadata by leaving the content out: update <id> --type decision, --add-tags, --remove-tags, --add-gap, --remove-gap, --clear-context, --certainty with --evidence. The stored content is untouched.",
+      "For one phrase use update <id> --replace <old> --with <new> --expected-update-count <n>. Changed text clears verification and evidence. To verify without content, pass --expected-update-count from get. Other metadata edits can omit content.",
       "A content replacement is refused when it drops a path, flag or symbol that no other active record mentions, or shares almost nothing with the stored content. The error lists what would be lost. Carry it over, add a new record and deprecate the old one when the fact changed, or pass --allow-drop when the detail is obsolete.",
-      'Create a record with add "<content>" --upsert-match "<topic>" <backend>. A strong match is updated in place. A weak match is refused with up to three candidates, and a plain add is refused when a record already states nearly the same thing. Read the record the error names, then repeat the add with --update-id <id> when it states the same fact, or --create-new when yours is a different fact.',
+      'Create a record with add "<content>" --upsert-match "<topic>" --type <type> <backend>. Strong matches update in place. If the matching records are ambiguous, read them and repeat with --update-id <id> for the same fact or --create-new for a distinct fact.',
       "update --dry-run and diff <id> report dropped identifiers and sentences before writing. After a write, dropped and review_candidates are also reported on stderr.",
       "Recover an overwrite with history <id>, then restore <id> --revision <revision_id> --expected-update-count <current_update_count>, using the current count from history. Delete is permanent and removes history; prefer deprecate.",
     ],
