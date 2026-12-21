@@ -1,11 +1,12 @@
 ---
-import { Icon } from "astro-icon/components";
+import { getSidebarSections } from "@cloudflare/nimbus-docs";
 import { Button } from "@jfalava/ui-astro/ui/button";
 import { LinkButton } from "@jfalava/ui-astro/ui/link-button";
-import { ThemeToggle } from "@jfalava/ui-astro/ui/theme-toggle";
 import { SearchTrigger } from "@jfalava/ui-astro/ui/search";
+import { ThemeToggle } from "@jfalava/ui-astro/ui/theme-toggle";
+import { Icon } from "astro-icon/components";
 import { config } from "virtual:nimbus/config";
-import { getSidebarSections } from "@cloudflare/nimbus-docs";
+
 import { withBase } from "../lib/urls";
 
 interface Props {
@@ -40,7 +41,7 @@ const sections = (await getSidebarSections(currentSlug, { collection })).map(
 const showSections = sections.length >= 2;
 ---
 
-<header class="site-header sticky top-0 z-30 shrink-0 border-b border-border bg-background">
+<header class="site-header border-border bg-background sticky top-0 z-30 shrink-0 border-b">
   <div class="flex h-11 items-center justify-between gap-4 px-2 sm:gap-6 sm:px-3 lg:gap-8 lg:px-4">
     <div class="flex min-w-0 items-center gap-1">
       <a
@@ -48,13 +49,13 @@ const showSections = sections.length >= 2;
         aria-label={`${brandTitle} by JFA`}
         class="group flex min-w-0 items-baseline gap-3 truncate no-underline lg:pr-4"
       >
-        <span class="shrink-0 text-sm font-bold tracking-tight text-primary">
+        <span class="text-primary shrink-0 text-sm font-bold tracking-tight">
           {brandTitle}
         </span>
-        <span class="hidden text-[11px] text-muted-foreground/75 sm:inline">
+        <span class="text-muted-foreground/75 hidden text-[11px] sm:inline">
           /
         </span>
-        <span class="hidden truncate text-[11px] text-muted-foreground sm:inline">
+        <span class="text-muted-foreground hidden truncate text-[11px] sm:inline">
           {brandSubtitle}
         </span>
       </a>
@@ -62,7 +63,7 @@ const showSections = sections.length >= 2;
       {showSections && (
         <nav
           aria-label="Sections"
-          class="hidden items-center gap-1 border-l border-border ml-2 h-6 pl-3 md:flex"
+          class="border-border ml-2 hidden h-6 items-center gap-1 border-l pl-3 md:flex"
         >
           {sections.map((section) => (
             <a
@@ -95,10 +96,10 @@ const showSections = sections.length >= 2;
           rel="noopener"
           class="text-muted-foreground"
         >
-          <Icon name="ph:github-logo" class="w-4 h-4" />
+          <Icon name="ph:github-logo" class="h-4 w-4" />
         </LinkButton>
       )}
-      <ThemeToggle class="size-9 text-muted-foreground hover:text-foreground" />
+      <ThemeToggle class="text-muted-foreground hover:text-foreground size-9" />
       {showSidebar && (
         <Button
           variant="ghost"
@@ -107,7 +108,7 @@ const showSections = sections.length >= 2;
           icon="ph:list"
           aria-label="Open navigation"
           data-menu-btn
-          class="size-9 text-muted-foreground hover:text-foreground lg:hidden"
+          class="text-muted-foreground hover:text-foreground size-9 lg:hidden"
         />
       )}
     </nav>

@@ -1,15 +1,15 @@
 import { defineConfig } from "oxlint";
 
-import { effectWorkspaceConfig } from "../oxlint.config.ts";
+import { workspaceConfig } from "../oxlint.config.ts";
 
 // The terminal UI loads only for --pretty and human commands: src/cli/human
 // owns every module that imports it, and the rest of the CLI reaches that
 // folder only through src/cli/human-loader.ts, whose import() calls load it on
 // first use, so JSON output never evaluates it.
 export default defineConfig({
-  ...effectWorkspaceConfig,
+  ...workspaceConfig,
   overrides: [
-    ...(effectWorkspaceConfig.overrides ?? []),
+    ...(workspaceConfig.overrides ?? []),
     {
       files: ["src/**/*.ts"],
       rules: {

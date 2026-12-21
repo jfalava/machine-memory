@@ -1,5 +1,4 @@
 ---
-import DocsLayout from "../layouts/DocsLayout.astro";
 import {
   getDocsStaticPaths,
   getDocsPageProps,
@@ -11,7 +10,9 @@ import {
   getLastUpdated,
   getTOC,
 } from "@cloudflare/nimbus-docs";
+
 import { components } from "../components";
+import DocsLayout from "../layouts/DocsLayout.astro";
 
 export const prerender = true;
 export const getStaticPaths = getDocsStaticPaths;
