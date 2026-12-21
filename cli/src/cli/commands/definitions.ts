@@ -185,6 +185,8 @@ const updateCommand = effectCommand(
   {
     args: positionalArgs(),
     match: stringFlag("match"),
+    replace: stringFlag("replace"),
+    with: stringFlag("with"),
     "from-file": stringFlag("from-file"),
     "dry-run": booleanFlag("dry-run"),
     tags: stringFlag("tags"),
@@ -209,6 +211,8 @@ const updateCommand = effectCommand(
   },
   [
     stringSpec("match"),
+    stringSpec("replace"),
+    stringSpec("with"),
     stringSpec("from-file"),
     booleanSpec("dry-run"),
     stringSpec("tags"),

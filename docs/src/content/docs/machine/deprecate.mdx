@@ -13,7 +13,8 @@ machine-memory deprecate --match "old topic" --superseded-by <id> (--local|--rem
 ```
 
 Without `--superseded-by`, targeted memories receive the `deprecated` status.
-With it, they receive `superseded_by` and point at the canonical replacement.
+With it, they receive `superseded_by` and point at the canonical replacement. Choose an active memory in the same repository. If the replacement changes during the write, read it again before retrying the conflicting IDs.
+If the replacement omits identifiers or sentences, `dropped` lists them by retired ID, even in compact output. Carry over any details that still apply.
 `last_updated_by` records the [writer](/machine/add#who-wrote-it) that made
 the change; `--updated-by` names another.
 

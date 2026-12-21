@@ -30,6 +30,6 @@ in another repository, the output lists it under `found_elsewhere` as
 `{ id, repository }` and stderr names the `--repo` to pass.
 
 Output flags change only what each result carries. `--json-min` reduces it to
-`{id, memory_type, certainty, status, tags, content}` plus evidence, keeping
-the whole content because `get` is how a memory is read. `--quiet` reduces it
+`{id, memory_type, certainty, status, tags, content, update_count}` plus evidence.
+For superseded memories, follow `superseded_by` to the replacement. `--quiet` reduces it
 to `{id}`. `--brief` prints one text line per memory.

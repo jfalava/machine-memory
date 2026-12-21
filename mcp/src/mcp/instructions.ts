@@ -20,7 +20,7 @@ Writing
 - One fact per record, starting with the path, command or identifier it is about. Store decisions, conventions, constraints, preferences, references and gotchas: how the system works and why, not what you did.
 - Set memory_type; it defaults to convention. Tag each record with an area: tag (the part of the system), a topic: tag (its subject) and kind:<memory_type>, such as area:api,topic:auth,kind:gotcha. Reuse the tags memory_stats lists; paths adds the repository's tag-map tags.
 - Work state (in progress, blocked, fixed, deployed, "currently", "for now") is memory_type status with expires_after_days: one status record per topic, updated rather than added again.
-- certainty defaults to inferred. verified requires evidence naming what was established; reading code establishes only observed_implementation. Put what is still unconfirmed in validation_gaps.
+- Changed text needs fresh evidence and certainty to stay verified. For a phrase edit or verification without full content, pass id and expected_update_count from memory_get. Reading code establishes only observed_implementation. Put what is still unconfirmed in validation_gaps.
 - Before adding, look for a record on the same topic. Same fact: memory_update it and carry over the details that still hold, because content replaces the whole text. Changed fact: add the new record, then memory_deprecate the old one with superseded_by. Pass create_new only after reading the records memory_add names and confirming yours is a different fact.
 - When a write returns dropped or review_candidates, restore what was dropped by mistake and fix the candidates that rely on what changed.
 - When delegating, the parent writes memory; child agents return findings with their evidence.

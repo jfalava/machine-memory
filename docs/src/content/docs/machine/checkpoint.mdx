@@ -14,7 +14,9 @@ machine-memory checkpoint --query "keyboard shortcuts" (--local|--remote)
 ```
 
 `checkpoint` is read-only. Run it before the final response of a task to
-classify every validated finding (see the managed `AGENTS.md` block). It returns:
+classify every validated finding (see the managed `AGENTS.md` block). JSON
+starts with `review`. `--json-min` gives short actions instead of full command
+examples. Check `files_note` if Git could not list all changes. It returns:
 
 | Field            | Contents                                                                                                                                                |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

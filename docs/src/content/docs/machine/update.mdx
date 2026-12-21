@@ -9,20 +9,25 @@ sidebar:
 
 ```sh
 machine-memory update <id> <content> (--local|--remote)
+machine-memory update <id> --replace "old phrase" --with "new phrase" --expected-update-count <n> (--local|--remote)
 machine-memory update <id> --from-file <path> (--local|--remote)
 machine-memory update --match "unique topic" <content> (--local|--remote)
 machine-memory update <id|id,id,...> --type decision --add-tags kind:decision (--local|--remote)
 ```
 
 Provide IDs or `--match <query>`, then the new content, one or more metadata
-flags, or both. Only what you give changes.
+flags, or both. For a small correction, read the record with `get --json-min`
+and pass its `update_count` to `--expected-update-count`. `--replace` needs
+one numeric ID and one literal match. It refuses missing or repeated text.
+For a rename, pass just the two identifiers, for example `--replace registryExport --with registrySave`. This allows that name to disappear without disabling the other replacement checks.
+Use `--dry-run` to check the result before writing.
 
 Content (inline or `--from-file <path>`) replaces the whole stored content of
 exactly one memory: several IDs are refused, because one text written to
 several records erases them. Content that is empty, `null` or `undefined` is
 refused too.
 
-Without content, the update changes only metadata and may name several IDs.
+Without content or a phrase edit, the update changes only metadata and may name several IDs.
 The stored content is not rewritten; the update still increments
 `update_count` and saves the previous row to [history](/machine/history).
 
@@ -34,7 +39,7 @@ write happened in between and the update is refused with nothing written.
 
 `--tags`, `--context`, `--type`, `--certainty`, `--updated-by`, `--refs`,
 `--evidence`, and `--validation-gaps` replace the corresponding metadata;
-omitted flags keep the stored values. `--evidence none` and
+omitted flags keep the stored values except for verification when text changes. `--evidence none` and
 `--validation-gaps none` clear them. `--expires-after-days <n|null>` sets or
 clears expiry. `last_updated_by` is set to the current
 [writer](/machine/add#who-wrote-it) unless `--updated-by` names another.
@@ -54,12 +59,11 @@ To change part of a list without restating it:
 Each of these is refused together with the flag that replaces the same field
 (`--tags`, `--validation-gaps`, `--context`).
 
-Setting `--certainty verified`, or clearing the evidence of a verified memory,
-requires at least one evidence kind (see [`add`](/machine/add#evidence)).
-Memories saved before evidence existed keep their certainty with no evidence;
-content-only updates to them still work, and [`doctor`](/machine/doctor)
-lists them for review. The content update increments `update_count` and refreshes
-`updated_at`.
+Changing the text clears old evidence and moves `verified` to `inferred`.
+To verify the new wording, include `--certainty verified` and
+[`--evidence`](/machine/add#evidence) in the same write. To verify stored text
+without resending it, include `--expected-update-count` from `get`. A tag edit
+alone leaves verification intact.
 
 `--match` must resolve to an active memory and cannot be combined with more
 than one positional content argument.

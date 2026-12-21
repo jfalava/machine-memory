@@ -17,13 +17,17 @@ import {
   embeddingSizeReport,
   hasDroppedDetails,
   memoryContentError,
+  replaceContent,
+  replacementDefaults,
   nameHoldersFromRows,
   nameHoldersQuery,
   namesStillHeldCondition,
   nearDuplicate,
   noMemoryAddedSinceCondition,
   sharedIdentifiers,
+  successorClause,
   upsertRefusal,
+  unrelatedUpsertCandidates,
   UPSERT_DEFAULT_MIN_SCORE,
 } from "@machine-memory/contract";
 import type {
@@ -185,6 +189,8 @@ type UpdateSpec = {
 
 /** The stored fields one update replaces; undefined keeps the stored value. */
 type RowChanges = {
+  certainty?: string;
+  evidence?: EvidenceKind[];
   content: string | undefined;
   tags: string | undefined;
   context: string | undefined;
@@ -359,6 +365,7 @@ function assessContentReplacement(
   previous: JsonObject,
   next: string,
   allowDrop: boolean,
+  replace?: ReturnType<typeof phraseEdit>,
 ): Effect.Effect<ReplacementAssessment, MemoryDatabaseError> {
   const id = Number(previous.id);
   const stored = stringValue(previous.content);
@@ -382,6 +389,7 @@ function assessContentReplacement(
         memoryType: isMemoryType(memoryType) ? memoryType : "convention",
         holders: nameHoldersFromRows(rows.map(toContractValue)),
         allowDrop,
+        replace,
         allowDropHint: "--allow-drop",
       }),
     ),
@@ -422,6 +430,8 @@ function replacementSummary(assessment: ReplacementAssessment): JsonObject {
 
 /** The flags that change a field; any of them lets update run without content. */
 const UPDATE_FIELD_FLAGS = [
+  "--replace",
+  "--with",
   "--tags",
   "--add-tags",
   "--remove-tags",
@@ -540,13 +550,57 @@ function rowChanges(
   });
 }
 
+function phraseEdit(flags: CommandFlags, content: string | undefined) {
+  const old_str = getFlagValue(flags, "--replace");
+  const new_str = getFlagValue(flags, "--with");
+  if (old_str === undefined && new_str === undefined) {
+    return undefined;
+  }
+  if (
+    old_str === undefined ||
+    new_str === undefined ||
+    content !== undefined ||
+    hasFlag(flags, "--match") ||
+    !hasFlag(flags, "--expected-update-count")
+  ) {
+    usageError(
+      "Use update <id> --replace <old> --with <new> --expected-update-count <n> without full content.",
+    );
+  }
+  return { old_str, new_str };
+}
+
+function updateContentForRow(
+  stored: string,
+  content: string | undefined,
+  replace: ReturnType<typeof phraseEdit>,
+) {
+  if (!replace) {
+    return Effect.succeed(content);
+  }
+  const edit = replaceContent(stored, replace);
+  return edit.error === undefined
+    ? Effect.succeed(edit.content)
+    : Effect.fail(commandError("update", edit.error));
+}
+
 function prospectiveUpdates(
   flags: CommandFlags,
   database: MemoryDatabaseApi,
   targetIds: number[],
   content: string | undefined,
+  replace: ReturnType<typeof phraseEdit>,
 ): Effect.Effect<ProspectiveUpdate[], MemoryDatabaseError | CommandError> {
   const edits = resolveUpdateEdits(flags);
+  const expected = parseIntegerFlag(flags, "--expected-update-count");
+  if (expected === null || (expected !== undefined && expected < 0)) {
+    usageError("--expected-update-count must be a non-negative integer.");
+  }
+  if (expected !== undefined && hasFlag(flags, "--match")) {
+    usageError(
+      "Use the numeric id with --expected-update-count. A topic can match a different record with the same count.",
+    );
+  }
   const certainty = requireCertainty(flags);
   const evidence = parseEvidenceFlag(flags);
   return Effect.forEach(targetIds, (id) =>
@@ -555,13 +609,34 @@ function prospectiveUpdates(
       if (!row) {
         return null;
       }
-      assertEvidenceWrite({ certainty, evidence }, existingEvidence(row));
-      const changes = yield* rowChanges(row, edits, content);
+      const stored = existingEvidence(row);
+      const updateCount = jsonNumber(row.update_count) ?? 0;
+      if (expected !== undefined && expected !== updateCount) {
+        return yield* commandError(
+          "update",
+          `Memory ${id} has update_count ${updateCount}, not the expected ${expected}; read it again before updating. Nothing was written.`,
+        );
+      }
+      const next = yield* updateContentForRow(stored.content, content, replace);
+      const defaults = replacementDefaults(stored, next);
+      const proof = {
+        certainty: certainty ?? defaults.certainty,
+        evidence: evidence ?? defaults.evidence,
+      };
+      assertEvidenceWrite(
+        {
+          ...proof,
+          content: next,
+          expected_update_count: expected,
+        },
+        stored,
+      );
+      const changes = yield* rowChanges(row, edits, next);
       return {
         id,
-        updateCount: jsonNumber(row.update_count) ?? 0,
+        updateCount,
         previous: row,
-        changes,
+        changes: { ...changes, ...proof },
         document: {
           content: changes.content ?? stringValue(row.content),
           tags: changes.tags ?? stringValue(row.tags),
@@ -569,32 +644,39 @@ function prospectiveUpdates(
         },
       } satisfies ProspectiveUpdate;
     }),
-  ).pipe(
-    Effect.map((entries) =>
-      entries.filter((entry): entry is ProspectiveUpdate => entry !== null),
-    ),
-  );
+  ).pipe(Effect.map((entries) => entries.filter((entry) => entry !== null)));
 }
 
 function existingEvidence(row: JsonObject) {
   return {
+    content: stringValue(row.content),
     certainty: normalizeCertaintyValue(row.certainty),
     evidence: parseStoredEvidence(row.evidence),
   };
 }
 
-/** A create asserts its certainty; a strong-upsert update only when given. */
-function assertAddEvidence(metadata: AddMetadata, existing?: JsonObject) {
-  assertEvidenceWrite(
-    {
-      certainty:
-        existing === undefined || metadata.explicit.certainty
-          ? normalizeCertaintyValue(metadata.certainty)
-          : undefined,
-      evidence: metadata.evidence,
+function resolveAddEvidence(write: AddWrite, existing?: JsonObject): AddWrite {
+  const { metadata, content } = write;
+  const stored = existing && existingEvidence(existing);
+  const defaults = stored && replacementDefaults(stored, content);
+  const certainty =
+    existing === undefined || metadata.explicit.certainty
+      ? normalizeCertaintyValue(metadata.certainty)
+      : defaults?.certainty;
+  const evidence = metadata.evidence ?? defaults?.evidence;
+  assertEvidenceWrite({ content, certainty, evidence }, stored);
+  if (certainty === undefined || !existing) {
+    return write;
+  }
+  return {
+    ...write,
+    metadata: {
+      ...metadata,
+      certainty,
+      evidence,
+      explicit: { ...metadata.explicit, certainty: true },
     },
-    existing === undefined ? undefined : existingEvidence(existing),
-  );
+  };
 }
 
 /** Content that is present and not a coerced missing value. */
@@ -890,15 +972,21 @@ function printUpsertResult(
   mode: "created" | "updated",
   id: number,
   extras: {
+    update_count: number;
+    certainty: string;
     sizeReport?: EmbeddingSizeReport;
     match?: UpsertMatch;
     reconciliation?: JsonObject;
-  } = {},
+  },
 ) {
   const { sizeReport, match, reconciliation = {} } = extras;
   const payload: JsonObject = match
     ? { mode, id, upsert_match: match, ...reconciliation }
     : { mode, id, ...reconciliation };
+  if (!outputMode.quiet) {
+    payload.update_count = extras.update_count;
+    payload.certainty = extras.certainty;
+  }
   attachSizeSummary(payload, sizeReport);
   printCommandOutput({ command: "add", outputMode }, payload);
 }
@@ -1135,6 +1223,8 @@ function runStrongUpsertUpdate(
     yield* Effect.sync(() => {
       warnReconciliation(`Update of memory ${targetId}`, reconciliation);
       printUpsertResult(outputMode, "updated", targetId, {
+        update_count: Number(updated.update_count),
+        certainty: stringValue(updated.certainty),
         sizeReport: breakdown,
         reconciliation: reconciliationFields(
           reconciliation,
@@ -1150,7 +1240,7 @@ function runStrongUpsertUpdate(
 function maybeHandleUpdateId(
   write: AddWrite,
 ): Effect.Effect<boolean, MemoryDatabaseError | CommandError> {
-  const { flags, metadata } = write;
+  const { flags } = write;
   const id = parseIntegerFlag(flags, "--update-id");
   if (id === undefined) {
     return Effect.succeed(false);
@@ -1165,15 +1255,15 @@ function maybeHandleUpdateId(
   }
   return Effect.gen(function* () {
     const target = yield* activeUpsertTarget(write.database, id, "id");
-    assertAddEvidence(metadata, target);
+    const resolved = resolveAddEvidence(write, target);
     if (addIsDryRun(flags)) {
-      return yield* runAddDryRun(write, {
+      return yield* runAddDryRun(resolved, {
         action: "update",
         candidates: [],
         target,
       });
     }
-    return yield* runStrongUpsertUpdate(write, target);
+    return yield* runStrongUpsertUpdate(resolved, target);
   });
 }
 
@@ -1208,6 +1298,8 @@ function runUpsertCreate(
     yield* Effect.sync(() => {
       warnEmptyTags(createdId, metadata);
       printUpsertResult(outputMode, "created", createdId, {
+        update_count: 0,
+        certainty: metadata.certainty,
         sizeReport: breakdown,
         match,
       });
@@ -1229,9 +1321,18 @@ function maybeHandleAddUpsert(
   if (upsertQuery === undefined) {
     return Effect.succeed(false);
   }
+  const memoryType = metadata.explicit.memoryType
+    ? metadata.memoryType
+    : undefined;
+  const createNew = hasFlag(flags, "--create-new");
   return Effect.gen(function* () {
     const minScore = yield* resolveUpsertMinScore(flags);
-    const matches = yield* findMemoryMatches(database, upsertQuery);
+    const matches = yield* findMemoryMatches(
+      database,
+      upsertQuery,
+      3,
+      memoryType,
+    );
     const candidates = matches.map((row) =>
       upsertMatch(row, content, metadata),
     );
@@ -1239,13 +1340,13 @@ function maybeHandleAddUpsert(
     const decision = decideUpsert({
       match: best,
       minScore,
-      createNew: hasFlag(flags, "--create-new"),
+      createNew: createNew || unrelatedUpsertCandidates(candidates, memoryType),
     });
     const target =
       decision === "update" && best
         ? yield* activeUpsertTarget(database, best.id, "match")
         : undefined;
-    assertAddEvidence(metadata, target);
+    const resolved = resolveAddEvidence(write, target);
     const neighbourhood =
       decision === "create" ? yield* addNeighbourhood(write) : undefined;
     const duplicate = neighbourhood?.duplicate;
@@ -1254,7 +1355,7 @@ function maybeHandleAddUpsert(
         ? upsertRefusal(candidates, minScore, ADD_INTENT_HINTS)
         : duplicate && duplicateRefusal(duplicate, ADD_INTENT_HINTS);
     if (addIsDryRun(flags)) {
-      return yield* runAddDryRun(write, {
+      return yield* runAddDryRun(resolved, {
         action: decision,
         refusal,
         candidates,
@@ -1266,7 +1367,7 @@ function maybeHandleAddUpsert(
       return yield* commandError("add", refusal);
     }
     return target
-      ? yield* runStrongUpsertUpdate(write, target)
+      ? yield* runStrongUpsertUpdate(resolved, target)
       : yield* runUpsertCreate(write, best, neighbourhood);
   });
 }
@@ -1407,7 +1508,9 @@ function printAddResult(params: {
     sizeReport,
   } = params;
   if (outputMode.jsonMin || outputMode.quiet) {
-    const minimal: JsonObject = { id: createdId };
+    const minimal: JsonObject = outputMode.quiet
+      ? { id: createdId }
+      : { id: createdId, update_count: 0, certainty: metadata.certainty };
     attachSizeSummary(minimal, sizeReport);
     printJson(minimal);
     return;
@@ -1560,8 +1663,7 @@ export function handleAddCommand(commandCtx: CommandContext) {
     ) {
       return;
     }
-    assertAddEvidence(metadata);
-    yield* runPlainAdd(write);
+    yield* runPlainAdd(resolveAddEvidence(write));
   });
 }
 
@@ -1647,7 +1749,7 @@ function updateSetsAndParams(flags: CommandFlags, changes: RowChanges) {
     ...updateSpec("tags = ?", changes.tags),
     ...updateSpec("context = ?", changes.context),
     ...updateSpec("memory_type = ?", requestedType),
-    ...updateSpec("certainty = ?", requireCertainty(flags)),
+    ...updateSpec("certainty = ?", changes.certainty),
     ...updateSpec("last_updated_by = ?", updatedByFlag(flags)),
     ...updateSpec(
       "refs = ?",
@@ -1659,7 +1761,7 @@ function updateSetsAndParams(flags: CommandFlags, changes: RowChanges) {
         allowNullLiteral: true,
       }),
     ),
-    ...evidenceUpdateSpecs(parseEvidenceFlag(flags), changes.validationGaps),
+    ...evidenceUpdateSpecs(changes.evidence, changes.validationGaps),
   ];
   const sets = [
     ...specs.map((spec) => spec.clause),
@@ -1689,6 +1791,7 @@ function runBatchMemoryUpdate(
   targetIds: number[],
   targets: Map<number, BatchTarget>,
   activeOnly: boolean,
+  successor: ReturnType<typeof successorClause> = { sql: "", params: [] },
 ): Effect.Effect<
   {
     rows: JsonObject[];
@@ -1713,13 +1816,14 @@ function runBatchMemoryUpdate(
       const held = heldNamesClause(targetId, target.heldNames ?? []);
       const outcome = yield* database
         .get(
-          `UPDATE memories SET ${update.sets.join(", ")} WHERE repository = ? AND id = ? AND COALESCE(update_count, 0) = ?${activeOnly ? " AND status = 'active'" : ""}${held.sql} RETURNING *`,
+          `UPDATE memories SET ${update.sets.join(", ")} WHERE repository = ? AND id = ? AND COALESCE(update_count, 0) = ?${activeOnly ? " AND status = 'active'" : ""}${held.sql}${successor.sql} RETURNING *`,
           [
             ...update.params,
             repositoryForCurrentDirectory(),
             targetId,
             target.updateCount,
             ...held.params,
+            ...successor.params,
           ],
         )
         .pipe(
@@ -1784,7 +1888,13 @@ function printSingleUpdateResult(params: {
       outputMode,
       firstId,
       firstId !== undefined ? sizeReports.get(firstId) : undefined,
-      minimalFields,
+      outputMode.jsonMin
+        ? {
+            update_count: row.update_count,
+            certainty: row.certainty,
+            ...minimalFields,
+          }
+        : minimalFields,
     );
     return;
   }
@@ -1854,6 +1964,12 @@ function runUpdateDryRun(
       refused =
         refused || !size.within_budget || replacement?.action === "refuse";
       const target: JsonObject = { id: entry.id, size };
+      if (hasFlag(commandCtx.flags, "--replace")) {
+        target.content = entry.document.content;
+      }
+      if (entry.changes.certainty !== undefined) {
+        target.certainty = entry.changes.certainty;
+      }
       const dropped = droppedFor(entry.previous, entry.document.content);
       if (dropped) {
         target.dropped = dropped;
@@ -1907,34 +2023,12 @@ function assertSingleContentTarget(targetIds: number[]): void {
   }
 }
 
-/** --expected-update-count pins the update to the read it was based on. */
-function assertExpectedUpdateCount(
-  flags: CommandFlags,
-  prospective: ProspectiveUpdate[],
-): Effect.Effect<void, CommandError> {
-  const expected = parseIntegerFlag(flags, "--expected-update-count");
-  if (expected === undefined) {
-    return Effect.void;
-  }
-  if (expected === null || expected < 0) {
-    usageError("--expected-update-count must be a non-negative integer.");
-  }
-  const stale = prospective.find((entry) => entry.updateCount !== expected);
-  return stale === undefined
-    ? Effect.void
-    : Effect.fail(
-        commandError(
-          "update",
-          `Memory ${stale.id} has update_count ${stale.updateCount}, not the expected ${expected}; read it again before updating. Nothing was written.`,
-        ),
-      );
-}
-
 /** The replacement assessment of every target whose content the update replaces. */
 function assessReplacements(
   database: MemoryDatabaseApi,
   prospective: ProspectiveUpdate[],
   allowDrop: boolean,
+  replace: ReturnType<typeof phraseEdit>,
 ): Effect.Effect<Map<number, ReplacementAssessment>, MemoryDatabaseError> {
   return Effect.forEach(
     prospective.filter((entry) => entry.changes.content !== undefined),
@@ -1944,6 +2038,7 @@ function assessReplacements(
         entry.previous,
         entry.document.content,
         allowDrop,
+        replace,
       ).pipe(Effect.map((assessment) => [entry.id, assessment] as const)),
   ).pipe(Effect.map((entries) => new Map(entries)));
 }
@@ -2034,7 +2129,8 @@ export function handleUpdateCommand(commandCtx: CommandContext) {
       contentFromArg,
       commandCtx.fileSystem,
     );
-    if (content !== undefined) {
+    const replace = phraseEdit(flags, content);
+    if (content !== undefined || replace) {
       assertSingleContentTarget(targetIds);
     }
     const prospective = yield* prospectiveUpdates(
@@ -2042,12 +2138,13 @@ export function handleUpdateCommand(commandCtx: CommandContext) {
       database,
       targetIds,
       content,
+      replace,
     );
-    yield* assertExpectedUpdateCount(flags, prospective);
     const replacements = yield* assessReplacements(
       database,
       prospective,
       hasFlag(flags, "--allow-drop"),
+      replace,
     );
     if (hasFlag(flags, "--dry-run")) {
       yield* runUpdateDryRun(commandCtx, prospective, replacements);
@@ -2102,6 +2199,12 @@ function resolveDeprecateTargets(
 function deprecateSetsAndParams(flags: CommandFlags, targetIds: number[]) {
   const supersededBy = parseIntegerFlag(flags, "--superseded-by");
   if (
+    supersededBy === null ||
+    (supersededBy !== undefined && supersededBy <= 0)
+  ) {
+    usageError("--superseded-by needs a positive memory ID.");
+  }
+  if (
     supersededBy !== undefined &&
     targetIds.some((targetId) => supersededBy === targetId)
   ) {
@@ -2122,7 +2225,40 @@ function deprecateSetsAndParams(flags: CommandFlags, targetIds: number[]) {
     sets.push("last_updated_by = ?");
     params.push(updatedBy);
   }
-  return { sets, params };
+  return { sets, params, supersededBy };
+}
+
+function retirementReview(
+  rows: JsonObject[],
+  replacement: JsonObject | null,
+  reviewCandidates: JsonObject[],
+  minimal: boolean,
+) {
+  const review = reconciliationFields({ id: 0, reviewCandidates }, minimal);
+  warnReconciliation(
+    `Deprecating ${rows.map((row) => `#${Number(row.id)}`).join(", ")}`,
+    { id: 0, reviewCandidates },
+  );
+  if (replacement) {
+    review.superseded_by = Number(replacement.id);
+    const dropped = rows.flatMap((row) => {
+      const details = droppedFor(row, stringValue(replacement.content));
+      if (!details) {
+        return [];
+      }
+      const id = Number(row.id);
+      warnReconciliation(`Superseding #${id} with #${Number(replacement.id)}`, {
+        id,
+        dropped: details,
+        reviewCandidates: [],
+      });
+      return [{ id, ...details }];
+    });
+    if (dropped.length > 0) {
+      review.dropped = dropped;
+    }
+  }
+  return review;
 }
 
 function printDeprecateResults(params: {
@@ -2131,19 +2267,17 @@ function printDeprecateResults(params: {
   targetIds: number[];
   rows: JsonObject[];
   missingIds: number[];
-  reviewCandidates: JsonObject[];
+  review: JsonObject;
 }): void {
-  const { commandCtx, supersededByRequested, targetIds, rows, missingIds } =
-    params;
-  const review = reconciliationFields(
-    { id: 0, reviewCandidates: params.reviewCandidates },
-    hasMinimalOutput(commandCtx.outputMode),
-  );
+  const {
+    commandCtx,
+    supersededByRequested,
+    targetIds,
+    rows,
+    missingIds,
+    review,
+  } = params;
   const { outputMode } = commandCtx;
-  warnReconciliation(
-    `Deprecating ${rows.map((row) => `#${Number(row.id)}`).join(", ")}`,
-    { id: 0, reviewCandidates: params.reviewCandidates },
-  );
   if (targetIds.length === 1 && !rows.length) {
     printCommandOutput(commandCtx, {
       id: targetIds[0],
@@ -2199,17 +2333,21 @@ export function handleDeprecateCommand(commandCtx: CommandContext) {
       commandCtx.positionals,
       database,
     );
-    const { sets, params } = deprecateSetsAndParams(flags, targetIds);
-    const supersededBy = parseIntegerFlag(flags, "--superseded-by");
+    const { sets, params, supersededBy } = deprecateSetsAndParams(
+      flags,
+      targetIds,
+    );
+    const replacement =
+      supersededBy !== undefined
+        ? yield* getMemoryById(database, supersededBy)
+        : null;
     if (
       supersededBy !== undefined &&
-      (supersededBy === null ||
-        supersededBy <= 0 ||
-        !(yield* getMemoryById(database, supersededBy)))
+      (replacement?.status !== "active" || replacement.superseded_by !== null)
     ) {
       return yield* commandError(
         "deprecate",
-        "--superseded-by must name an existing memory in this repository.",
+        "--superseded-by must name an active memory in this repository. Read the replacement and follow its superseded_by link if present.",
       );
     }
     const targets = new Map<number, BatchTarget>();
@@ -2227,6 +2365,11 @@ export function handleDeprecateCommand(commandCtx: CommandContext) {
       targetIds,
       targets,
       hasFlag(flags, "--match"),
+      successorClause(
+        repositoryForCurrentDirectory(),
+        supersededBy,
+        jsonNumber(replacement?.update_count),
+      ),
     );
     const { rows, missingIds } = result;
     const reviewCandidates = yield* findReviewCandidates(
@@ -2236,19 +2379,28 @@ export function handleDeprecateCommand(commandCtx: CommandContext) {
         memoryType: stringValue(row.memory_type, "convention"),
         text: stringValue(row.content),
       })),
-      supersededBy === undefined || supersededBy === null ? [] : [supersededBy],
+      supersededBy === undefined ? [] : [supersededBy],
     );
     yield* Effect.sync(() => {
+      const review = retirementReview(
+        rows,
+        replacement,
+        reviewCandidates,
+        hasMinimalOutput(commandCtx.outputMode),
+      );
       if (missingIds.length || result.conflictIds.length || result.error) {
         process.exitCode = 1;
       }
       if (result.error || result.conflictIds.length) {
         printCommandOutput(commandCtx, {
           deprecated_ids: rows.map((row) => Number(row.id)),
+          ...review,
           not_found: missingIds,
           conflicts: result.conflictIds,
           count: rows.length,
-          error: result.error ?? "Concurrent mutation; retry.",
+          error:
+            result.error ??
+            "Read the conflicting memories and any replacement again before retrying those IDs.",
           unprocessed: result.unprocessed ?? [],
         });
         return;
@@ -2259,7 +2411,7 @@ export function handleDeprecateCommand(commandCtx: CommandContext) {
         targetIds,
         rows,
         missingIds,
-        reviewCandidates,
+        review,
       });
     });
   });

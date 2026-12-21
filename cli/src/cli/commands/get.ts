@@ -20,7 +20,11 @@ import {
 /** get is how a memory is read in full, so its summary keeps the whole content. */
 function minimalGetSummary(row: JsonObject): JsonObject {
   const { snippet: _snippet, ...summary } = minimalResultSummary(row);
-  return { ...summary, content: stringValue(row.content) };
+  return {
+    ...summary,
+    content: stringValue(row.content),
+    update_count: row.update_count,
+  };
 }
 
 export function handleGetCommand(commandCtx: CommandContext) {

@@ -177,6 +177,26 @@ describe("search ranking regressions from the memory usage audit", () => {
     expect(hasStrongMatchRow(rows)).toBe(false);
   });
 
+  it.each([
+    ["shortcuts", "Shortcuts"],
+    ["crates/core/src/lib.rs", "crates/core/src/lib.rs"],
+  ])("shows late matches for %s in clipped summaries", (query, hit) => {
+    const [row] = rank(query, [
+      memory({
+        id: 41,
+        content: `Core shortcutsMenu ${"detail ".repeat(40)}${hit} here.`,
+        ftsRank: -2,
+        ageDays: 1,
+      }),
+    ]);
+    const snippet = Schema.decodeUnknownSync(Schema.String)(
+      minimalResultSummary(row ?? {}).snippet,
+    );
+    expect(snippet.length).toBeLessThanOrEqual(140);
+    expect(snippet.startsWith("…")).toBe(true);
+    expect(snippet.endsWith(`${hit} here.`)).toBe(true);
+  });
+
   it("adds match strength and a content snippet to minimal summaries", () => {
     const [row] = rank("admin shortcuts", [
       memory({

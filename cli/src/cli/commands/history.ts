@@ -4,6 +4,7 @@ import {
   embeddingSizeReport,
   normalizeStoredMemoryRow,
   StoredMemoryRowSchema,
+  successorClause,
 } from "@machine-memory/contract";
 import { Effect } from "effect";
 
@@ -179,9 +180,10 @@ export function handleRestoreCommand(commandCtx: CommandContext) {
           JSON.stringify(snapshot.validation_gaps),
         ]
       : [];
+    const successor = successorClause(repository, snapshot.superseded_by);
     const restored = yield* database.get(
       `UPDATE memories SET content = ?, tags = ?, context = ?, memory_type = ?, status = ?, superseded_by = ?, source_agent = ?, last_updated_by = 'restore', update_count = COALESCE(update_count, 0) + 1, certainty = ?, refs = ?, expires_after_days = ?, created_at = ?, updated_at = datetime('now')${evidenceSets}
-       WHERE repository = ? AND id = ? AND update_count = ? RETURNING *`,
+       WHERE repository = ? AND id = ? AND update_count = ?${successor.sql} RETURNING *`,
       [
         snapshot.content,
         snapshot.tags,
@@ -199,13 +201,17 @@ export function handleRestoreCommand(commandCtx: CommandContext) {
         repository,
         id,
         expectedUpdateCount,
+        ...successor.params,
       ],
     );
     yield* Effect.sync(() => {
       if (!restored) {
         process.exitCode = 1;
         printCommandOutput(commandCtx, {
-          error: "Memory changed concurrently; retry.",
+          error:
+            snapshot.superseded_by === null
+              ? "Memory changed concurrently; retry."
+              : `Read #${id} and its historical replacement #${snapshot.superseded_by}. The revision must match and the replacement must still be active.`,
         });
         return;
       }

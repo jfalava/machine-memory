@@ -924,10 +924,16 @@ test("strong upsert preserves omitted metadata and clears expiry on type convers
     certainty: "verified",
     expires_after_days: 5,
   });
-  const converted = await product("add", {
+  const duplicate = await productError("add", {
     content,
     upsert_match: content,
     upsert_threshold: 0,
+    memory_type: "decision",
+  });
+  expect(duplicate.error).toContain(`update_id ${added.result.id}`);
+  const converted = await product("add", {
+    content,
+    update_id: added.result.id,
     memory_type: "decision",
   });
   expect(converted.status).toBe(200);
@@ -1408,6 +1414,55 @@ test("supersession rejects cross-repository/self/missing targets and repairs del
   ).toEqual({ status: "deprecated", superseded_by: null });
 });
 
+test("opposing supersessions cannot retire both records even when their reads overlap", async () => {
+  const a = await insert("original");
+  const b = await insert("successor");
+  const retire = { ids: [a], superseded_by: b };
+  const reply = await send(productRoutePath("deprecate"), productBody(retire), {
+    prefix: "UPDATE memories SET status",
+    run: async () => {
+      await product("deprecate", { ids: [b], superseded_by: a });
+    },
+  });
+  expect(decode(ErrorBodySchema, "deprecate", reply).status).toBe(409);
+  expect((await productError("deprecate", retire)).error).toContain("active");
+  expect(
+    (
+      await productError("update", {
+        id: a,
+        status: "superseded_by",
+        superseded_by: b,
+      })
+    ).error,
+  ).toContain("active");
+  expect(await getRow(a)).toMatchObject({ status: "active", update_count: 0 });
+  expect(await getRow(b)).toMatchObject({
+    status: "superseded_by",
+    superseded_by: a,
+  });
+});
+
+test("restore cannot reintroduce a link after its successor has been retired", async () => {
+  const id = await insert("original");
+  const replacement = await insert("replacement");
+  await product("deprecate", { ids: [id], superseded_by: replacement });
+  await product("deprecate", { ids: [id] });
+  const history = await product("history", { id });
+  const revision_id = history.result.results[0]!.revision_id;
+  await product("deprecate", { ids: [replacement] });
+  const refused = await productError("restore", {
+    id,
+    revision_id,
+    expected_update_count: 2,
+  });
+  expect(refused.error).toContain("active");
+  expect(await getRow(id)).toMatchObject({
+    status: "deprecated",
+    superseded_by: null,
+    update_count: 2,
+  });
+});
+
 test("SQL guards reject complementary oversized patches and invalid refs atomically", async () => {
   // 1,800 + "\nTags: " (7) + 90 = 1,897 bytes fits; "\nContext: " (10) + 94 does not.
   const id = await insert("x".repeat(1800));
@@ -1833,6 +1888,117 @@ test.each([
     expect((await getRow(id)).id).toBe(id);
   },
 );
+
+test("a pinned rename cannot discard a second name, and supersession reports only missing details", async () => {
+  const recovery = "Restore from backup.json after any failed upload.";
+  const id = await insert(`Run registryExport() nightly. ${recovery}`);
+  const pin = { id, expected_update_count: 0 };
+  expect(
+    (
+      await productError("update", {
+        ...pin,
+        replace: {
+          old_str: `registryExport() nightly. ${recovery}`,
+          new_str: "registrySave()",
+        },
+      })
+    ).error,
+  ).toContain("backup.json");
+  const renamed = await product("update", {
+    ...pin,
+    replace: { old_str: "registryExport", new_str: "registrySave" },
+  });
+  expect(renamed.result.memory.content).toBe(
+    `Run registrySave() nightly. ${recovery}`,
+  );
+  const kept = await insert("Use the production account.");
+  const replacement = await insert(
+    "Run registrySave() nightly. Use the production account.",
+  );
+  const retired = await product("deprecate", {
+    ids: [kept, id],
+    superseded_by: replacement,
+  });
+  expect(retired.result.dropped).toEqual([
+    { id, identifiers: ["backup.json"], sentences: [recovery] },
+  ]);
+});
+
+test("only the checked text carries verification, including edits and upserts", async () => {
+  const content =
+    "Registry backup uses registryExport() nightly. Check backup logs.";
+  const proof = {
+    certainty: "verified",
+    evidence: ["tested_behavior"],
+  } as const;
+  const { id } = (await product("add", { content })).result;
+  expect((await productError("update", { id, ...proof })).error).toContain(
+    "expected_update_count",
+  );
+  await product("update", { id, ...proof, expected_update_count: 0 });
+  const edit = {
+    id,
+    expected_update_count: 1,
+    replace: { old_str: "nightly", new_str: "$& hourly" },
+  };
+  expect(
+    (
+      await productError("update", {
+        ...edit,
+        replace: { old_str: "backup", new_str: "archive" },
+      })
+    ).error,
+  ).toContain("exactly once");
+  expect(
+    (await productError("update", { ...edit, certainty: "verified" })).error,
+  ).toContain("evidence");
+  expect((await product("update", edit)).result.memory).toMatchObject({
+    content:
+      "Registry backup uses registryExport() $& hourly. Check backup logs.",
+    certainty: "inferred",
+    evidence: [],
+    update_count: 2,
+  });
+  expect((await productError("update", edit)).status).toBe(409);
+  await product("update", { id, content, ...proof });
+  const changed = await product("add", {
+    update_id: id,
+    content: content.replace("nightly", "weekly"),
+  });
+  expect(changed.result.memory).toMatchObject({
+    certainty: "inferred",
+    evidence: [],
+  });
+});
+
+test("typed upserts skip other types and report unrelated matches without forcing a retry", async () => {
+  const existing = await insert("cache invalidation uses the redis keyspace");
+  const status = await product("add", {
+    memory_type: "status",
+    content: "redis rollout in progress",
+    upsert_match: "redis",
+  });
+  expect(status.result).not.toHaveProperty("upsert_match");
+  const created = await product("add", {
+    memory_type: "convention",
+    content: "redis connection pool size is twenty",
+    upsert_match: "redis",
+  });
+  expect(created.result.id).not.toBe(existing);
+  expect(created.result.upsert_match).toMatchObject({
+    id: existing,
+    text_overlap: 0.111,
+  });
+  expect(
+    (
+      await productError("add", {
+        memory_type: "status",
+        content: "finished deployment yesterday",
+        upsert_match: "redis",
+      })
+    ).error,
+  ).toContain("Nothing was written");
+});
 
 test("verified writes require evidence, and evidence survives update, history, and restore", async () => {
   const bare = await productError("add", {

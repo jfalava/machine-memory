@@ -104,11 +104,18 @@ export function parseValidationGapsFlag(
 
 /** Rejects a write that asserts `verified` without naming any evidence. */
 export function assertEvidenceWrite(
-  patch: { certainty?: Certainty; evidence?: EvidenceKind[] },
+  patch: {
+    certainty?: Certainty;
+    evidence?: EvidenceKind[];
+    content?: string;
+    expected_update_count?: number;
+  },
   existing?: { certainty: Certainty; evidence: EvidenceKind[] },
 ): void {
   const error = evidenceWriteError(patch, existing);
   if (error !== undefined) {
-    usageError(error);
+    usageError(
+      error.replace("expected_update_count", "--expected-update-count"),
+    );
   }
 }

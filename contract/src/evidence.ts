@@ -38,6 +38,23 @@ export const StoredEvidenceFieldsSchema = Schema.Struct({
 
 export const EVIDENCE_REQUIRED_MESSAGE = `certainty verified requires at least one evidence kind (${EVIDENCE_KINDS.join(", ")}). Name what was actually established, or use certainty inferred.`;
 
+/** Evidence belongs to the text that was checked. Never promote a speculative claim. */
+export function replacementDefaults(
+  existing: { readonly content: string; readonly certainty: Certainty },
+  content: string | undefined,
+) {
+  if (content === undefined || content === existing.content) {
+    return {};
+  }
+  return {
+    certainty:
+      existing.certainty === "verified"
+        ? DEFAULT_CERTAINTY
+        : existing.certainty,
+    evidence: [],
+  };
+}
+
 /**
  * `verified` must name its evidence whenever a write asserts it: on create, or
  * when the write sets certainty or evidence. Legacy verified rows without
@@ -45,6 +62,8 @@ export const EVIDENCE_REQUIRED_MESSAGE = `certainty verified requires at least o
  */
 export function evidenceWriteError(
   patch: {
+    readonly content?: string;
+    readonly expected_update_count?: number;
     readonly certainty?: Certainty;
     readonly evidence?: readonly EvidenceKind[];
   },
@@ -53,13 +72,25 @@ export function evidenceWriteError(
     readonly evidence: readonly EvidenceKind[];
   },
 ): string | undefined {
-  const asserts =
-    existing === undefined ||
-    patch.certainty !== undefined ||
-    patch.evidence !== undefined;
-  const certainty = patch.certainty ?? existing?.certainty ?? DEFAULT_CERTAINTY;
-  const evidence = patch.evidence ?? existing?.evidence ?? [];
-  return asserts && certainty === "verified" && evidence.length === 0
-    ? EVIDENCE_REQUIRED_MESSAGE
-    : undefined;
+  if (patch.certainty === undefined && patch.evidence === undefined) {
+    return undefined;
+  }
+  const { certainty, evidence } = existing ?? {
+    certainty: DEFAULT_CERTAINTY,
+    evidence: [],
+  };
+  if ((patch.certainty ?? certainty) !== "verified") {
+    return undefined;
+  }
+  if ((patch.evidence ?? evidence).length === 0) {
+    return EVIDENCE_REQUIRED_MESSAGE;
+  }
+  if (
+    existing &&
+    patch.content === undefined &&
+    patch.expected_update_count === undefined
+  ) {
+    return "To verify stored text, pass its update_count as expected_update_count, or send the full content with its evidence.";
+  }
+  return undefined;
 }

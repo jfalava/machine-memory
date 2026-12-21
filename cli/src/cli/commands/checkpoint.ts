@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-
 import { sqliteTimestamp } from "@machine-memory/contract";
 import { Effect } from "effect";
 
@@ -8,6 +6,7 @@ import { getFlagValue, hasFlag, printJson } from "../../cli-utils";
 import type { CommandFlags } from "../../cli-utils";
 import type { JsonObject } from "../../json";
 import {
+  gitOutput,
   repositoryForCurrentDirectory,
   repositoryIsExplicit,
 } from "../../repository";
@@ -39,20 +38,24 @@ const DEFAULT_SINCE_HOURS = 12;
 const MAX_TOUCHED_FILES = 20;
 const RECENT_LIMIT = 50;
 
-function gitLines(args: string[]): string[] {
-  try {
-    return String(
-      execFileSync("git", args, {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }),
-    )
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-  } catch {
-    return [];
+function gitLines(args: string[]): string[] | undefined {
+  return gitOutput(process.cwd(), args)
+    ?.split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function gitFiles(lastCommit: boolean) {
+  if (lastCommit) {
+    const files = gitLines(["show", "--name-only", "--format=", "HEAD"]);
+    return { files: files ?? [], failed: files === undefined };
   }
+  const tracked = gitLines(["diff", "--name-only", "HEAD"]);
+  const untracked = gitLines(["ls-files", "--others", "--exclude-standard"]);
+  return {
+    files: uniqueLowerPreserveOrder([...(tracked ?? []), ...(untracked ?? [])]),
+    failed: tracked === undefined || untracked === undefined,
+  };
 }
 
 /** Where the checkpoint's file list came from. */
@@ -60,6 +63,7 @@ type FilesSource = "flag" | "working_tree" | "last_commit" | "none";
 type CheckpointFiles = {
   readonly flags: CommandFlags;
   readonly source: FilesSource;
+  readonly note?: string;
 };
 
 /**
@@ -77,20 +81,21 @@ function checkpointFiles(flags: CommandFlags): CheckpointFiles {
     return { flags, source: "none" };
   }
   const lastCommit = hasFlag(flags, "--last-commit");
-  const files = (
-    lastCommit
-      ? gitLines(["show", "--name-only", "--format=", "HEAD"])
-      : uniqueLowerPreserveOrder([
-          ...gitLines(["diff", "--name-only", "HEAD"]),
-          ...gitLines(["ls-files", "--others", "--exclude-standard"]),
-        ])
-  ).slice(0, MAX_TOUCHED_FILES);
+  const { files, failed } = gitFiles(lastCommit);
+  const failureNote = `Git could not list all files in the ${lastCommit ? "last commit" : "working tree"}. Pass --files <paths>.`;
   if (files.length === 0) {
-    return { flags, source: "none" };
+    const emptyNote = lastCommit
+      ? "Git listed no files for the last commit. Pass --files <paths>."
+      : NO_FILES_NOTE;
+    return { flags, source: "none", note: failed ? failureNote : emptyNote };
   }
   return {
-    flags: new Map([...flags, ["--files", files.join(",")]]),
+    flags: new Map([
+      ...flags,
+      ["--files", files.slice(0, MAX_TOUCHED_FILES).join(",")],
+    ]),
     source: lastCommit ? "last_commit" : "working_tree",
+    ...(failed ? { note: failureNote } : null),
   };
 }
 
@@ -109,28 +114,37 @@ function backendFlag(flags: CommandFlags): string {
   return flags.has("--local") ? "--local" : "--remote";
 }
 
-function classification(flag: string): JsonObject[] {
+function classification(flag: string, compact: boolean): JsonObject[] {
   return [
     {
       group: "already_covered",
-      action: `Cite the memory ID. Change it only when evidence, scope, or wording is wrong: machine-memory update <id> "<content>" ${flag}`,
+      action: compact
+        ? "Cite the ID."
+        : `Cite the memory ID. Change it only when evidence, scope, or wording is wrong: machine-memory update <id> "<content>" ${flag}`,
     },
     {
       group: "new_durable_knowledge",
-      action: `machine-memory add "<content>" --type decision|constraint|preference|reference|gotcha --certainty <c> --evidence <kinds> --validation-gaps <gaps> ${flag}`,
+      action: compact
+        ? "Add a memory."
+        : `machine-memory add "<content>" --type decision|constraint|preference|reference|gotcha --certainty <c> --evidence <kinds> --validation-gaps <gaps> ${flag}`,
     },
     {
       group: "superseded_or_conflicting",
-      action: `machine-memory update <id> "<content>" ${flag} or machine-memory deprecate <id> --superseded-by <id> ${flag}; then read each review_candidates entry and change the ones that rely on what changed`,
+      action: compact
+        ? "Update or deprecate. Check dependents."
+        : `machine-memory update <id> "<content>" ${flag} or machine-memory deprecate <id> --superseded-by <id> ${flag}; then read each review_candidates entry and change the ones that rely on what changed`,
     },
     {
       group: "transient_status",
-      action: `Add or update one expiring status record: machine-memory add "<where work stands>" --type status --expires-after-days 14 --upsert-match "<topic>" ${flag}`,
+      action: compact
+        ? "Keep one expiring status."
+        : `Add or update one expiring status record: machine-memory add "<where work stands>" --type status --expires-after-days 14 --upsert-match "<topic>" ${flag}`,
     },
     {
       group: "intentionally_omitted",
-      action:
-        "State the reason: obvious from code, routine test result, duplicate, or not reusable.",
+      action: compact
+        ? "Say why."
+        : "State the reason: obvious from code, routine test result, duplicate, or not reusable.",
     },
   ];
 }
@@ -180,7 +194,11 @@ function recentSummary(row: JsonObject): JsonObject {
 
 export function handleCheckpointCommand(commandCtx: CommandContext) {
   return Effect.gen(function* () {
-    const { flags, source: filesSource } = checkpointFiles(commandCtx.flags);
+    const {
+      flags,
+      source: filesSource,
+      note,
+    } = checkpointFiles(commandCtx.flags);
     const database = requireDatabase(commandCtx);
     const since = sinceTimestamp(flags);
     const limit = parseResultLimit(flags);
@@ -226,19 +244,16 @@ export function handleCheckpointCommand(commandCtx: CommandContext) {
         return;
       }
       const payload: JsonObject = {
+        review: reviewFlags(recent, relatedRows),
         repository: repositoryForCurrentDirectory(),
-        // First, because it is what to do with everything listed after it.
-        classification: classification(backendFlag(flags)),
         since,
         files_source: filesSource,
+        ...(note ? { files_note: note } : null),
         files: snapshot?.files ?? [],
         recent: outputMode.jsonMin ? recent.map(recentSummary) : recent,
         related: related.map(minimalResultSummary),
-        review: reviewFlags(recent, relatedRows),
+        classification: classification(backendFlag(flags), outputMode.jsonMin),
       };
-      if (filesSource === "none" && !repositoryIsExplicit()) {
-        payload.files_note = NO_FILES_NOTE;
-      }
       if (query) {
         payload.query = query;
         payload.query_results = queried.map(minimalResultSummary);

@@ -12,7 +12,7 @@ The managed section lives between HTML markers and can be replaced safely:
 
 ```html
 <!-- machine-memory:start -->
-<!-- machine-memory:version 7 mcp -->
+<!-- machine-memory:version 8 mcp -->
 …
 <!-- machine-memory:end -->
 ```
@@ -98,7 +98,7 @@ The MCP block is about 2,500 bytes, because agents read it on every turn. It tel
 - Write one fact per record, keep delivery state in one expiring `status` record, and leave out pixel values, UI state, deploy outcomes and facts about one machine
 - Name a fact's sources (paths, commits or thread URLs) in `refs`
 - Preflight size with `memory_size`
-- Read a record before `memory_update` and keep the details that still hold, or omit `content` to change only metadata; create with `memory_add` and `upsert_match`
+- Read before `memory_update`. For `replace` or verification without content, pass `expected_update_count` from `memory_get`. Changed text needs fresh evidence to stay verified. Create with `memory_add` and `upsert_match`.
 - Restore details listed in `dropped` by mistake, and read the `review_candidates`, changing only those that rely on what changed
 - Name `evidence` kinds for `certainty: verified`
 - Keep memory writes with the parent agent when delegating

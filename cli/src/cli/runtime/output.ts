@@ -3,6 +3,7 @@ import { Flag, GlobalFlag } from "effect/cli";
 import { asciiSafe, printJson } from "../../cli-utils";
 import type { CommandFlags } from "../../cli-utils";
 import type { CommonFilters } from "../../constants";
+import { jsonStringArray } from "../../json";
 import type { JsonObject, JsonValue } from "../../json";
 import { readRepositories } from "../../repository";
 import {
@@ -101,15 +102,42 @@ function formatBriefMemoryLine(row: JsonObject): string {
 
 const SNIPPET_MAX_CHARS = 140;
 
-/** Content head for triage in minimal output, so relevance can be judged without a full get. */
+function snippetHit(content: string, row: JsonObject) {
+  const text = content.toLowerCase();
+  for (const identifier of jsonStringArray(row.exact_matches) ?? []) {
+    const index = text.indexOf(identifier);
+    if (index >= 0) {
+      return { index, length: identifier.length };
+    }
+  }
+  const terms = new Set(jsonStringArray(row.matched_terms));
+  for (const token of text.matchAll(/[a-z0-9]+/g)) {
+    if (terms.has(token[0])) {
+      return { index: token.index, length: token[0].length };
+    }
+  }
+  return undefined;
+}
+
+/** Prefer a literal hit over a term. Keep the head for matches outside content. */
 export function contentSnippet(
   content: JsonValue | undefined,
   maxChars = SNIPPET_MAX_CHARS,
+  row?: JsonObject,
 ): string {
   const flattened = stringValue(content).replaceAll(/\s+/g, " ").trim();
-  return flattened.length > maxChars
-    ? `${flattened.slice(0, maxChars - 1)}…`
-    : flattened;
+  if (flattened.length <= maxChars) {
+    return flattened;
+  }
+  const hit = row && snippetHit(flattened, row);
+  if (!hit || hit.index + hit.length < maxChars) {
+    return `${flattened.slice(0, maxChars - 1)}…`;
+  }
+  const width = maxChars - 2;
+  const before = Math.max(0, Math.floor((width - hit.length) / 2));
+  const start = Math.min(hit.index - before, flattened.length - width - 1);
+  const tail = flattened.slice(start);
+  return tail.length <= width + 1 ? `…${tail}` : `…${tail.slice(0, width)}…`;
 }
 
 export function printBriefLines(rows: JsonObject[]) {
@@ -142,6 +170,9 @@ export function minimalResultSummary(row: JsonObject): JsonObject {
   if (row.score !== undefined) {
     summary.score = Number(row.score);
   }
+  if (row.superseded_by !== undefined && row.superseded_by !== null) {
+    summary.superseded_by = Number(row.superseded_by);
+  }
   Object.assign(summary, {
     memory_type: stringValue(row.memory_type, "convention"),
     certainty: normalizeCertaintyValue(row.certainty),
@@ -156,7 +187,7 @@ export function minimalResultSummary(row: JsonObject): JsonObject {
   if (Array.isArray(row.exact_matches) && row.exact_matches.length > 0) {
     summary.exact_matches = row.exact_matches;
   }
-  summary.snippet = contentSnippet(row.content);
+  summary.snippet = contentSnippet(row.content, SNIPPET_MAX_CHARS, row);
   return summary;
 }
 
