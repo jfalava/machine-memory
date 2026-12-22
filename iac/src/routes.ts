@@ -38,6 +38,7 @@ const DOCS_FILES = [
   "android-chrome-192x192.png",
   "android-chrome-512x512.png",
   "site.webmanifest",
+  "sitemap.xml",
   "sitemap-0.xml",
   "sitemap-index.xml",
   "install",

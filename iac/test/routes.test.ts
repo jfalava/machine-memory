@@ -76,6 +76,7 @@ describe("the route table", () => {
     "/index.md",
     "/.well-known/ard.json",
     "/.well-known/ai-catalog.json",
+    "/sitemap.xml",
     "/llms.txt",
     "/og.jpg",
     "/og/docs/mcp/overview.jpg",
