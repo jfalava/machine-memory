@@ -13,6 +13,7 @@ const nimbusConfig = defineNimbusConfig({
     "Persistent project-scoped memory for LLM agents. Stores facts, decisions, references, status snapshots, and other project context so future agent sessions can recall them.",
   locale: "en",
   github: "https://github.com/jfalava/machine-memory",
+  socialImage: "/og.jpg",
   socialImageAlt: "MACHINE-MEMORY documentation",
   sidebar: {
     items: [

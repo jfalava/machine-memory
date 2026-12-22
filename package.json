@@ -7,7 +7,6 @@
       "docs",
       "api",
       "mcp",
-      "router",
       "iac"
     ],
     "catalogs": {
@@ -23,7 +22,8 @@
       "iac": {
         "alchemy": "2.0.0-beta.88",
         "@alchemy.run/cloudflare": "2.0.0-beta.88",
-        "@alchemy.run/test": "2.0.0-beta.88"
+        "@alchemy.run/test": "2.0.0-beta.88",
+        "@jfalava/router": "0.1.0"
       },
       "build": {
         "@effect/tsgo": "0.79.0",

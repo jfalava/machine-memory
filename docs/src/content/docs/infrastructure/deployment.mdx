@@ -41,6 +41,19 @@ machine-memory remote provision --no-docs --domain memory.example.com
 
 With no `domain`, the router is reachable at `https://<router-name>.<account>.workers.dev`.
 
+## Block countries and crawlers
+
+The deployment creates a KV namespace named `<router-name>-blocklist`, and never changes what is in it. Edit these keys in the Cloudflare dashboard:
+
+| Key                 | Example               | Refuses                                                 |
+| ------------------- | --------------------- | ------------------------------------------------------- |
+| `blocked-countries` | `["XX", "T1"]`        | Visitors from these countries, by ISO code. `T1` is Tor |
+| `blocked-crawlers`  | `["GPTBot", "CCBot"]` | Clients with one of these names in their `User-Agent`   |
+
+A listed country gets a `403` on every path, including `/query` and `/mcp`. A listed crawler gets it on every path except `/robots.txt`. A missing key blocks nobody. **A value that is not a JSON array of names answers `503` to everyone**, including the CLI and MCP clients, until you correct it. A change can take a minute to apply.
+
+Destroying the stack keeps this namespace. Delete it in the dashboard if you no longer need it.
+
 ## Clone the repo and run IaC
 
 ```sh

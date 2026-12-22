@@ -1,5 +1,8 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import { defineRouter } from "@jfalava/router";
 import * as Alchemy from "alchemy";
+import { adopt } from "alchemy/AdoptPolicy";
+import { retain } from "alchemy/RemovalPolicy";
 import * as Effect from "effect/Effect";
 
 import Api from "../api/src/worker";
@@ -13,6 +16,7 @@ import {
   stackName,
 } from "./src/config";
 import { Database, OAuthKv } from "./src/database";
+import { routerTable } from "./src/routes";
 import { bindApplicationSecrets } from "./src/secrets";
 import { createVectorMetadataIndexes, VectorIndex } from "./src/vectorize";
 
@@ -21,9 +25,10 @@ import { createVectorMetadataIndexes, VectorIndex } from "./src/vectorize";
  * - API: authenticated REST (/query, /migrate, /vectorize/*)
  * - MCP: OAuth + /mcp tools
  * - Docs (optional): static site behind explicit docs mounts on the router
- * - Router: sole public entry (custom domain or workers.dev)
+ * - Router: sole public entry (custom domain or workers.dev), the Worker of
+ *   @jfalava/router with the route table in src/routes.ts
  *
- * Worker sources live in ../api, ../mcp, ../router. This package owns IaC only.
+ * Worker sources live in ../api and ../mcp. This package owns IaC only.
  */
 export default Alchemy.Stack(
   stackName,
@@ -59,20 +64,29 @@ export default Alchemy.Stack(
         })
       : undefined;
 
-    const routerEnvBase = {
-      API: api,
-      MCP: mcp,
-    };
-    const routerEnv =
+    const privateWorkers = { API: api, MCP: mcp };
+    const services =
       docsWorker === undefined
-        ? routerEnvBase
-        : { ...routerEnvBase, DOCS_WORKER: docsWorker };
+        ? privateWorkers
+        : { ...privateWorkers, DOCS_WORKER: docsWorker };
+
+    // Holds the lists of blocked countries and crawlers, edited in the Cloudflare
+    // dashboard. The router answers 503 to everyone without it, so it is always
+    // bound. The router's name is unique in an account, and so is this title.
+    const blocklist = yield* Cloudflare.KV.Namespace(
+      "machine-memory-router-blocklist",
+      { title: `${routerName}-blocklist` },
+    ).pipe(adopt(true), retain());
 
     const routerBase = {
       name: routerName,
-      main: "../router/src/index.ts",
+      main: import.meta.resolve("@jfalava/router/worker"),
       workersDev: deployDomain === undefined,
-      env: routerEnv,
+      env: {
+        ...services,
+        ROUTER: defineRouter(services, routerTable),
+        ROUTER_BLOCKLIST: blocklist,
+      },
     };
     const routerProps =
       deployDomain === undefined

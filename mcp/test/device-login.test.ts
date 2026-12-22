@@ -14,6 +14,7 @@ import {
   vi,
 } from "vitest";
 
+import { routerTable } from "../../iac/src/routes";
 import {
   claimDeviceApproval,
   finishDeviceApproval,
@@ -24,6 +25,8 @@ import {
 } from "../src/auth/device-store";
 import { AuthRequestSchema } from "../src/auth/oauth-utils";
 
+// Miniflare types a JSON binding as mutable, and the route table is read-only.
+const decodeJson = Schema.decodeUnknownSync(Schema.MutableJson);
 const decodeRegistration = Schema.decodeUnknownSync(
   Schema.Struct({ client_id: Schema.String }),
 );
@@ -89,7 +92,7 @@ beforeAll(async () => {
     .replaceAll("/", "_")
     .replace(/=+$/u, "");
   const [router, oauth] = await Promise.all([
-    bundle("../router/src/index.ts"),
+    bundle("@jfalava/router/worker"),
     bundle("test/fixtures/oauth-worker.ts"),
   ]);
   mf = new Miniflare({
@@ -104,6 +107,8 @@ beforeAll(async () => {
           },
           compatibilityDate: "2026-07-30",
           env: {
+            ROUTER: { type: "json", value: decodeJson(routerTable) },
+            ROUTER_BLOCKLIST: { type: "kv", id: "ROUTER_BLOCKLIST" },
             MCP: { type: "worker", worker: "mcp" },
             API: {
               type: "fetcher",

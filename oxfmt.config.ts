@@ -38,7 +38,6 @@ export default defineConfig({
     "node_modules/**",
     "api/**",
     "mcp/**",
-    "router/**",
     "iac/**",
     ...skippedDocs,
     // Root-only paths skipped by the CI filter and Workers Builds.
