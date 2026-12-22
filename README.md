@@ -16,5 +16,4 @@ This repository is a monorepo:
 - `cli/` — The `machine-memory` command-line interface for managing memories, built with [Effect](https://www.effect.website/)
 - `api/` — Authenticated REST Worker for interacting with the memories and embeddings database, built with [Effect](https://www.effect.website/).
 - `mcp/` — MCP + GitHub OAuth Worker, built with [Effect](https://www.effect.website/) and [Model Context Protocol](https://modelcontextprotocol.io/).
-- `router/` — Public edge router, built with [Hono](https://hono.dev/).
-- `iac/` — Infrastructure as Code stack for CI, built with [Alchemy](https://alchemy.run/).
+- `iac/` — Infrastructure as Code stack for CI, built with [Alchemy](https://alchemy.run/). It also holds the route table of the public edge router, which is the npm package [`@jfalava/router`](https://github.com/jfalava/router).

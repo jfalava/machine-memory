@@ -2,6 +2,7 @@
 minimumReleaseAge = 86400
 minimumReleaseAgeExcludes = [
   # Our own packages; a release would otherwise wait a day before it installs.
+  "@jfalava/router",
   "@jfalava/ts-standard",
   "@jfalava/ui-astro",
   "@jfalava/ui-brand",
