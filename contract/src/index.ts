@@ -146,6 +146,7 @@ export {
   successorClause,
   upsertRefusal,
   unrelatedUpsertCandidates,
+  withNewestMemoryId,
   type AddIntentHints,
   type DuplicateMatch,
   type NameHolders,

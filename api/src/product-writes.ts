@@ -22,6 +22,7 @@ import {
   extractQueryIdentifiers,
   extractTerms,
   hasDroppedDetails,
+  jsonNumber,
   MemorySummarySchema,
   nameHoldersFromRows,
   nameHoldersQuery,
@@ -47,6 +48,7 @@ import {
   upsertRefusal,
   unrelatedUpsertCandidates,
   sqliteTimestamp,
+  withNewestMemoryId,
 } from "@machine-memory/contract";
 import type {
   AddIntentHints,
@@ -78,13 +80,20 @@ import {
   duplicate as duplicateFailure,
   notFound,
 } from "./http-failure";
-import { INSERT_SQL, insertParams, writerOf, updateSets } from "./product-api";
+import {
+  ftsSelect,
+  INSERT_SQL,
+  insertParams,
+  writerOf,
+  updateSets,
+} from "./product-api";
 import type { InsertInput } from "./product-api";
 import {
   contentHead,
   scoredResultRow,
   scoreMemoryRows,
   toProductRow,
+  toRankedRow,
 } from "./product-logic";
 
 /** Stores tags in the form the doctor expects: trimmed, lowercased, deduplicated. */
@@ -346,16 +355,11 @@ const insertProductRow = (
     return toProductRow(result);
   });
 
-/** The newest memory id, read before a near-duplicate check. */
-const newestMemoryId = (ctx: ApiContext) =>
-  Effect.gen(function* () {
-    const row = yield* ctx.d1
-      .prepare(NEWEST_MEMORY_ID_SQL)
-      .first<{ id: number }>();
-    return row?.id ?? 0;
-  });
-
-/** Active records nearest to a prospective memory, strongest match first. */
+/**
+ * Active records nearest to a prospective memory, strongest match first, and
+ * `seenId`, the newest memory id in the same snapshot, so the insert can tell
+ * whether the search missed one.
+ */
 const fetchNeighbours = (ctx: ApiContext, insert: InsertInput) =>
   Effect.gen(function* () {
     const terms = extractTerms(
@@ -363,19 +367,28 @@ const fetchNeighbours = (ctx: ApiContext, insert: InsertInput) =>
     );
     const ftsQuery = buildFtsQuery(terms);
     if (ftsQuery === undefined) {
-      return [];
+      const newest = yield* ctx.d1
+        .prepare(NEWEST_MEMORY_ID_SQL)
+        .first<{ id: number }>();
+      return { seenId: newest?.id ?? 0, neighbours: [] };
     }
-    const rows = yield* fetchRankedProductRows(
-      ctx,
+    const query = ftsSelect(
       ftsQuery,
       insert.repository,
       { status: "active" },
       5,
     );
-    return scoreMemoryRows(rows, {
-      terms,
-      identifiers: extractQueryIdentifiers(insert.content),
-    }).map(scoredResultRow);
+    const rows = yield* ctx.sql.unsafe<JsonObject>(
+      withNewestMemoryId(query.sql),
+      query.params,
+    );
+    return {
+      seenId: jsonNumber(rows[0]?.newest_id) ?? 0,
+      neighbours: scoreMemoryRows(
+        rows.filter((row) => row.id !== null).map(toRankedRow),
+        { terms, identifiers: extractQueryIdentifiers(insert.content) },
+      ).map(scoredResultRow),
+    };
   });
 
 const comparableText = (memory: {
@@ -428,10 +441,7 @@ const createProduct = (
     if (!size.within_budget) {
       return yield* badRequest(embeddingBudgetMessage("Memory", size));
     }
-    // Read before the neighbours, so the insert can tell whether it missed one.
-    const seenId =
-      args.create_new === true ? undefined : yield* newestMemoryId(ctx);
-    const neighbours = yield* fetchNeighbours(ctx, insert);
+    const { seenId, neighbours } = yield* fetchNeighbours(ctx, insert);
     const duplicate =
       args.create_new === true
         ? undefined
@@ -448,7 +458,11 @@ const createProduct = (
         duplicate.id,
       );
     }
-    const memory = yield* insertProductRow(ctx, insert, seenId);
+    const memory = yield* insertProductRow(
+      ctx,
+      insert,
+      args.create_new === true ? undefined : seenId,
+    );
     const result: MemoryWriteResult = {
       written_to: args.repository,
       id: memory.id,

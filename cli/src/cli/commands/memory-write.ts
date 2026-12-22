@@ -95,7 +95,6 @@ import {
   hasMinimalOutput,
   isMemoryType,
   mergeTagValues,
-  newestMemoryId,
   normalizeCertaintyValue,
   normalizeSqliteRow,
   parseContentFromFileFlag,
@@ -835,7 +834,7 @@ function upsertMatch(
 type Neighbourhood = {
   duplicate: DuplicateMatch | undefined;
   related: JsonObject[];
-  /** The newest memory id before the check; undefined with --create-new, which skips it. */
+  /** The newest memory id the check saw; undefined with --create-new, which skips it. */
   seenId: number | undefined;
 };
 
@@ -846,16 +845,12 @@ function addNeighbourhood(
   // --create-new says the caller read the records and this is a different fact.
   const createNew = hasFlag(write.flags, "--create-new");
   return Effect.gen(function* () {
-    // Read before the neighbours, so the insert can tell whether it missed one.
-    const seenId = createNew
-      ? undefined
-      : yield* newestMemoryId(write.database);
-    const neighbours = yield* detectPotentialConflicts(
+    const { seenId, neighbours } = yield* detectPotentialConflicts(
       write.database,
       document,
     );
     return {
-      seenId,
+      seenId: createNew ? undefined : seenId,
       duplicate: createNew
         ? undefined
         : nearDuplicate(
@@ -1289,12 +1284,13 @@ function runUpsertCreate(
         duplicateRefusal(neighbourhood.duplicate, ADD_INTENT_HINTS),
       );
     }
-    const createdId = yield* addInsert(
+    const created = yield* addInsert(
       database,
       content,
       metadata,
       neighbourhood?.seenId,
     );
+    const createdId = Number(created.id);
     yield* Effect.sync(() => {
       warnEmptyTags(createdId, metadata);
       printUpsertResult(outputMode, "created", createdId, {
@@ -1390,7 +1386,7 @@ function warnEmptyTags(id: number, metadata: AddMetadata): void {
 }
 
 /**
- * Inserts the memory and returns its id. With `seenId`, the insert writes
+ * Inserts the memory and returns its row. With `seenId`, the insert writes
  * nothing when an active memory joined the repository after the duplicate
  * check read it, and the add is refused.
  */
@@ -1399,7 +1395,7 @@ function addInsert(
   content: string,
   metadata: AddMetadata,
   seenId: number | undefined,
-): Effect.Effect<number, MemoryDatabaseError | CommandError> {
+): Effect.Effect<JsonObject, MemoryDatabaseError | CommandError> {
   const columns = [
     "repository",
     "content",
@@ -1449,16 +1445,14 @@ function addInsert(
           seenId,
         });
   return Effect.gen(function* () {
-    const result = jsonObject(
-      yield* database.run(
-        `INSERT INTO memories (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}${condition === undefined ? "" : ` WHERE ${condition.sql}`}`,
-        [...params, ...(condition?.params ?? [])],
-      ),
+    const created = yield* database.get(
+      `INSERT INTO memories (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}${condition === undefined ? "" : ` WHERE ${condition.sql}`} RETURNING *`,
+      [...params, ...(condition?.params ?? [])],
     );
-    if (jsonNumber(result?.changes) === 0) {
+    if (!created) {
       return yield* commandError("add", CONCURRENT_ADD_REFUSAL);
     }
-    return jsonNumber(result?.lastInsertRowid) ?? 0;
+    return normalizeSqliteRow(created);
   });
 }
 
@@ -1490,8 +1484,7 @@ function briefAddPayload(params: {
 function printAddResult(params: {
   outputMode: CommandContext["outputMode"];
   createdId: number;
-  created: JsonObject | null;
-  content: string;
+  created: JsonObject;
   metadata: AddMetadata;
   related: JsonObject[];
   statusCascade: JsonObject[];
@@ -1501,7 +1494,6 @@ function printAddResult(params: {
     outputMode,
     createdId,
     created,
-    content,
     metadata,
     related,
     statusCascade,
@@ -1527,14 +1519,7 @@ function printAddResult(params: {
     return;
   }
 
-  const payload = {
-    ...(created ?? {
-      id: createdId,
-      content,
-      tags: metadata.tags,
-      context: metadata.memo,
-    }),
-  } satisfies JsonObject;
+  const payload: JsonObject = { ...created };
   if (metadata.pathMatches.length > 0) {
     Object.assign(payload, { path_tag_matches: metadata.pathMatches });
   }
@@ -1579,9 +1564,8 @@ function runPlainAdd(
     if (refusal !== undefined) {
       return yield* commandError("add", refusal);
     }
-    const insertId = yield* addInsert(database, content, metadata, seenId);
-    const created = yield* getMemoryById(database, insertId);
-    const createdId = Number(created?.id ?? insertId);
+    const created = yield* addInsert(database, content, metadata, seenId);
+    const createdId = Number(created.id);
     const statusCascade =
       metadata.memoryType === "status"
         ? yield* findStatusCascadeCandidates(database, metadata.tags, createdId)
@@ -1592,7 +1576,6 @@ function runPlainAdd(
         outputMode,
         createdId,
         created,
-        content,
         metadata,
         related,
         statusCascade,
