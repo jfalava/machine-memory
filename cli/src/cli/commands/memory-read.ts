@@ -238,8 +238,10 @@ function fetchSemanticCandidates(
 
   // Each repository is its own Vectorize namespace: search each, keep the best.
   const repositories = repositoryClause();
-  return Effect.forEach(repositories.params, (repository) =>
-    vectorize.search({ ...searchRequest, repository }),
+  return Effect.forEach(
+    repositories.params,
+    (repository) => vectorize.search({ ...searchRequest, repository }),
+    { concurrency: "unbounded" },
   ).pipe(
     Effect.map((searches) => ({
       matches: searches
@@ -422,13 +424,15 @@ export function handleListCommand(commandCtx: CommandContext) {
     applySqlFilters(clauses, params, filters, { defaultActiveOnly: true });
     appendWriterFilter(clauses, params, requestedWriter(flags));
     const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-    const rows = yield* database.all(
-      `SELECT * FROM memories ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`,
-      [...params, limit, offset],
-    );
-    const counted = yield* database.get(
-      `SELECT COUNT(*) AS total FROM memories ${where}`,
-      params,
+    const [rows, counted] = yield* Effect.all(
+      [
+        database.all(
+          `SELECT * FROM memories ${where} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`,
+          [...params, limit, offset],
+        ),
+        database.get(`SELECT COUNT(*) AS total FROM memories ${where}`, params),
+      ],
+      { concurrency: "unbounded" },
     );
     const totalCount = jsonNumber(jsonObject(counted)?.total) ?? 0;
     const normalized = rows.map((row) => normalizeSqliteRow(row));
@@ -513,15 +517,16 @@ export function collectSuggestResults(
 ): Effect.Effect<JsonObject[], MemoryDatabaseError> {
   return Effect.gen(function* () {
     const limit = options.limit ?? 8;
-    const neighborhoodResults = yield* queryNeighborhoodMatches(
-      requireDatabase(commandCtx),
-      snapshot.neighborhood,
-      snapshot.filters,
-    );
-    const ftsResults = yield* fetchFtsSuggestResults(
-      commandCtx,
-      snapshot,
-      options,
+    const [neighborhoodResults, ftsResults] = yield* Effect.all(
+      [
+        queryNeighborhoodMatches(
+          requireDatabase(commandCtx),
+          snapshot.neighborhood,
+          snapshot.filters,
+        ),
+        fetchFtsSuggestResults(commandCtx, snapshot, options),
+      ],
+      { concurrency: "unbounded" },
     );
     return orderRowsByMatchStrength(
       annotateMatches(
@@ -708,36 +713,29 @@ export function handleSweepCommand(commandCtx: CommandContext) {
     const explainScore = explainScoreEnabled(flags);
     const limit = parseResultLimit(flags);
     const snapshot = buildSuggestSnapshot(flags);
-    const suggestResults = yield* collectSuggestResults(commandCtx, snapshot, {
-      explainScore,
-      limit,
-    });
-    const queryBundle = queryTerm
-      ? yield* fetchQueryResults(commandCtx, queryTerm, { explainScore, limit })
-      : {
-          results: [],
-          // SAFETY: empty array literal; string[] cannot be violated.
-          queryTokens: [] as string[],
-          filters: parseCommonFilters(flags),
-        };
     const listScoreTerms = uniqueLowerPreserveOrder([
       ...snapshot.suggestTerms,
-      ...queryBundle.queryTokens,
-      ...extractTerms(queryBundle.filters.tag ?? ""),
+      ...extractTerms(queryTerm ?? ""),
+      ...extractTerms(snapshot.filters.tag ?? ""),
     ]);
-    const listBundle = yield* fetchListScoredResults(
-      commandCtx,
-      listScoreTerms,
-      {
-        explainScore,
-        limit,
-      },
+    const options = { explainScore, limit };
+    const [suggestResults, queryResults, listBundle] = yield* Effect.all(
+      [
+        collectSuggestResults(commandCtx, snapshot, options),
+        queryTerm
+          ? fetchQueryResults(commandCtx, queryTerm, options).pipe(
+              Effect.map(({ results: rows }) => rows),
+            )
+          : Effect.succeed<JsonObject[]>([]),
+        fetchListScoredResults(commandCtx, listScoreTerms, options),
+      ],
+      { concurrency: "unbounded" },
     );
     const results = orderRowsByMatchStrength(
       annotateMatches(
         mergeSweepResults([
           { source: "suggest", rows: suggestResults },
-          { source: "query", rows: queryBundle.results },
+          { source: "query", rows: queryResults },
           { source: "list", rows: listBundle.results },
         ]),
         sweepMatchQuery(snapshot, queryTerm),

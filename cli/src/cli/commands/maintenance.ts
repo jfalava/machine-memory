@@ -581,14 +581,18 @@ export function handleStatsCommand(commandCtx: CommandContext) {
   return Effect.gen(function* () {
     const database = requireDatabase(commandCtx);
     const repository = repositoryForCurrentDirectory();
-    const rows = yield* database.all(
-      "SELECT * FROM memories WHERE repository = ?",
-      [repository],
+    const [rows, index] = yield* Effect.all(
+      [
+        database.all("SELECT * FROM memories WHERE repository = ?", [
+          repository,
+        ]),
+        // Only the remote backend has a semantic index.
+        database.vectorize
+          ? readIndexStatus(database, repository)
+          : Effect.undefined,
+      ],
+      { concurrency: "unbounded" },
     );
-    // Only the remote backend has a semantic index.
-    const index = database.vectorize
-      ? yield* readIndexStatus(database, repository)
-      : undefined;
     const memories = rows.map((row) => normalizeSqliteRow(row));
     const accumulator = createStatsAccumulator();
     for (const memory of memories) {
