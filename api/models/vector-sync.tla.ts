@@ -46,7 +46,11 @@ let indexed = -1;
 // VectorCoordinator
 let alarm: Alarm = "unset";
 let wokenDuringDrain = false;
-/** wake() calls a request has made that have not reached the coordinator yet. */
+/**
+ * wake() calls that have not reached the coordinator yet. A request sends its
+ * wake in the background (waitUntil in src/worker.ts), so the response, other
+ * writes and a drain can all come first.
+ */
 let wakesInFlight = 1;
 // The running alarm handler
 let phase: Phase = "idle";

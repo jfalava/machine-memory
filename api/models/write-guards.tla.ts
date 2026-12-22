@@ -6,9 +6,9 @@
  * request can be overtaken between statements. Keep the actions in step with
  * those files.
  *
- * - add: read the newest memory id (NEWEST_MEMORY_ID_SQL), read the neighbours
- *   and refuse a near-duplicate (nearDuplicate), then INSERT only while no
- *   active memory joined the repository after that id
+ * - add: read the neighbours and the newest memory id in one statement
+ *   (withNewestMemoryId), refuse a near-duplicate (nearDuplicate), then INSERT
+ *   only while no active memory joined the repository after that id
  *   (noMemoryAddedSinceCondition).
  * - update: read the row, refuse content that drops a name no other active
  *   memory holds (assessReplacement), then UPDATE only while update_count is
@@ -25,7 +25,7 @@
 
 type Client = "c1" | "c2";
 type Memory = "a" | "b";
-type Step = "idle" | "seen" | "checked" | "refused" | "done";
+type Step = "idle" | "checked" | "refused" | "done";
 
 // add: how many active memories state the fact, the newest id, and each request
 let factCopies = 0;
@@ -39,20 +39,16 @@ let updateCount: Record<Memory, number> = { a: 0, b: 0 };
 let seenUpdateCount: Record<Memory, number> = { a: 0, b: 0 };
 let update: Record<Memory, Step> = { a: "idle", b: "idle" };
 
-/** newestMemoryId, read before the neighbours. */
-export const addReadNewest = (client: Client) => {
+/**
+ * fetchNeighbours or detectPotentialConflicts, and nearDuplicate: one SELECT
+ * reads the newest id and the neighbours; refuse when an active memory states
+ * the fact.
+ */
+export const addCheck = (client: Client) => {
   if (add[client] !== "idle") {
     return;
   }
   seenId = { ...seenId, [client]: newestId };
-  add = { ...add, [client]: "seen" };
-};
-
-/** fetchNeighbours and nearDuplicate: refuse when an active memory states the fact. */
-export const addCheck = (client: Client) => {
-  if (add[client] !== "seen") {
-    return;
-  }
   add = { ...add, [client]: factCopies > 0 ? "refused" : "checked" };
 };
 

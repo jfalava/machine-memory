@@ -208,27 +208,32 @@ export function handleCheckpointCommand(commandCtx: CommandContext) {
       since,
     ];
     appendWriterFilter(clauses, params, requestedWriter(flags));
-    const recent = (yield* database.all(
-      `SELECT * FROM memories WHERE ${clauses.join(" AND ")}
-       ORDER BY updated_at DESC, id DESC LIMIT ${RECENT_LIMIT}`,
-      params,
-    )).map((row) => normalizeSqliteRow(row));
     const hasFiles =
       hasFlag(flags, "--files") || hasFlag(flags, "--files-json");
     const snapshot = hasFiles ? buildSuggestSnapshot(flags) : undefined;
-    const related = snapshot
-      ? yield* collectSuggestResults({ ...commandCtx, flags }, snapshot, {
-          explainScore: false,
-          limit,
-        })
-      : [];
     const query = getFlagValue(flags, "--query");
-    const queried = query
-      ? (yield* fetchQueryResults({ ...commandCtx, flags }, query, {
-          explainScore: false,
-          limit,
-        })).results
-      : [];
+    const searchCtx = { ...commandCtx, flags };
+    const options = { explainScore: false, limit };
+    const [recent, related, queried] = yield* Effect.all(
+      [
+        database
+          .all(
+            `SELECT * FROM memories WHERE ${clauses.join(" AND ")}
+       ORDER BY updated_at DESC, id DESC LIMIT ${RECENT_LIMIT}`,
+            params,
+          )
+          .pipe(Effect.map((rows) => rows.map(normalizeSqliteRow))),
+        snapshot
+          ? collectSuggestResults(searchCtx, snapshot, options)
+          : Effect.succeed<JsonObject[]>([]),
+        query
+          ? fetchQueryResults(searchCtx, query, options).pipe(
+              Effect.map(({ results }) => results),
+            )
+          : Effect.succeed<JsonObject[]>([]),
+      ],
+      { concurrency: "unbounded" },
+    );
     const relatedRows = [...related, ...queried];
     yield* Effect.sync(() => {
       const { outputMode } = commandCtx;

@@ -253,17 +253,23 @@ export function handleDoctorCommand(commandCtx: CommandContext) {
   return Effect.gen(function* () {
     const repository = repositoryForCurrentDirectory();
     const page = parsePage(commandCtx.flags);
-    // Stored rows are JSON values by construction; a mismatch is a defect.
-    const rows = yield* Schema.decodeUnknownEffect(StoredRowsSchema)(
-      yield* requireDatabase(commandCtx).all(
-        `SELECT * FROM memories
+    const [stored, unindexedIds] = yield* Effect.all(
+      [
+        requireDatabase(commandCtx).all(
+          `SELECT * FROM memories
          WHERE repository = ?
            AND status = 'active'
          ORDER BY updated_at DESC, id DESC`,
-        [repository],
-      ),
+          [repository],
+        ),
+        fetchUnindexedIds(commandCtx, repository),
+      ],
+      { concurrency: "unbounded" },
+    );
+    // Stored rows are JSON values by construction; a mismatch is a defect.
+    const rows = yield* Schema.decodeUnknownEffect(StoredRowsSchema)(
+      stored,
     ).pipe(Effect.orDie);
-    const unindexedIds = yield* fetchUnindexedIds(commandCtx, repository);
     const result = analyzeMemoryDoctor(
       repository,
       rows,

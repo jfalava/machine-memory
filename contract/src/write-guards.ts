@@ -178,12 +178,25 @@ export function namesStillHeldCondition(input: {
 }
 
 /**
- * The newest memory id in any repository. An add reads it before its
+ * The newest memory id in any repository. An add reads it with its
  * near-duplicate check; ids come from AUTOINCREMENT, so every memory added
  * after that has a greater id.
  */
 export const NEWEST_MEMORY_ID_SQL =
   "SELECT COALESCE(MAX(id), 0) AS id FROM memories";
+
+/**
+ * Wraps a query for an add's neighbours, which must select `fts_rank`, so the
+ * same statement reads the newest memory id. One statement sees one snapshot:
+ * a memory is either among the rows searched or has an id above `newest_id`.
+ * Always returns a row; without neighbours, its `id` is null.
+ */
+export function withNewestMemoryId(neighboursSql: string): string {
+  return `SELECT newest.id AS newest_id, neighbours.*
+    FROM (${NEWEST_MEMORY_ID_SQL}) AS newest
+    LEFT JOIN (${neighboursSql}) AS neighbours ON TRUE
+    ORDER BY neighbours.fts_rank`;
+}
 
 /**
  * A WHERE condition for the insert itself: no active memory joined the

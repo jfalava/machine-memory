@@ -50,7 +50,6 @@ import {
   getMemoryById,
   isMemoryStatus,
   isMemoryType,
-  newestMemoryId,
   normalizeCertaintyValue,
   normalizeSqliteRow,
   parseTags,
@@ -471,7 +470,9 @@ function strongNeighbours(
     tags: plan.value.tags,
     context: plan.value.memoContext,
   }).pipe(
-    Effect.map((rows) => rows.filter((row) => row.match_strength === "strong")),
+    Effect.map(({ neighbours }) =>
+      neighbours.filter((row) => row.match_strength === "strong"),
+    ),
   );
 }
 
@@ -580,14 +581,18 @@ export function handleStatsCommand(commandCtx: CommandContext) {
   return Effect.gen(function* () {
     const database = requireDatabase(commandCtx);
     const repository = repositoryForCurrentDirectory();
-    const rows = yield* database.all(
-      "SELECT * FROM memories WHERE repository = ?",
-      [repository],
+    const [rows, index] = yield* Effect.all(
+      [
+        database.all("SELECT * FROM memories WHERE repository = ?", [
+          repository,
+        ]),
+        // Only the remote backend has a semantic index.
+        database.vectorize
+          ? readIndexStatus(database, repository)
+          : Effect.undefined,
+      ],
+      { concurrency: "unbounded" },
     );
-    // Only the remote backend has a semantic index.
-    const index = database.vectorize
-      ? yield* readIndexStatus(database, repository)
-      : undefined;
     const memories = rows.map((row) => normalizeSqliteRow(row));
     const accumulator = createStatsAccumulator();
     for (const memory of memories) {
@@ -614,16 +619,21 @@ export function handleStatsCommand(commandCtx: CommandContext) {
   });
 }
 
-/** Why a candidate is not written, or undefined when it can be. */
-function candidateDecline(
+/** Why a candidate is not written, or the newest memory id its duplicate check saw. */
+function reviewCandidate(
   database: MemoryDatabaseApi,
   value: ImportNormalized,
-): Effect.Effect<JsonObject | undefined, MemoryDatabaseError> {
+): Effect.Effect<
+  { decline: JsonObject } | { decline?: undefined; seenId: number },
+  MemoryDatabaseError
+> {
   return Effect.gen(function* () {
     if (value.statusRaw !== "active") {
       return {
-        reason: "not_active",
-        note: "A candidate is a new active memory; deprecate or supersede records with the deprecate command.",
+        decline: {
+          reason: "not_active",
+          note: "A candidate is a new active memory; deprecate or supersede records with the deprecate command.",
+        },
       };
     }
     if (
@@ -631,8 +641,10 @@ function candidateDecline(
       value.evidence.length === 0
     ) {
       return {
-        reason: "verified_without_evidence",
-        note: "certainty verified needs at least one evidence kind. Name the evidence, or lower the certainty to inferred.",
+        decline: {
+          reason: "verified_without_evidence",
+          note: "certainty verified needs at least one evidence kind. Name the evidence, or lower the certainty to inferred.",
+        },
       };
     }
     const document = {
@@ -643,12 +655,17 @@ function candidateDecline(
     const size = embeddingSizeReport(document);
     if (!size.within_budget) {
       return {
-        reason: "over_size_limit",
-        note: embeddingBudgetMessage("The candidate", size),
-        size,
+        decline: {
+          reason: "over_size_limit",
+          note: embeddingBudgetMessage("The candidate", size),
+          size,
+        },
       };
     }
-    const neighbours = yield* detectPotentialConflicts(database, document);
+    const { seenId, neighbours } = yield* detectPotentialConflicts(
+      database,
+      document,
+    );
     const duplicate = nearDuplicate(
       comparableText(document),
       neighbours.map((row) => ({
@@ -657,12 +674,14 @@ function candidateDecline(
       })),
     );
     return duplicate === undefined
-      ? undefined
+      ? { seenId }
       : {
-          reason: "near_duplicate",
-          duplicate_of: duplicate.id,
-          text_overlap: duplicate.text_overlap,
-          note: `Memory ${duplicate.id} already states nearly the same thing. To change it, run 'machine-memory update ${duplicate.id} "<whole new content>"'; if this is a different fact, add it with 'machine-memory add "<content>" --create-new'.`,
+          decline: {
+            reason: "near_duplicate",
+            duplicate_of: duplicate.id,
+            text_overlap: duplicate.text_overlap,
+            note: `Memory ${duplicate.id} already states nearly the same thing. To change it, run 'machine-memory update ${duplicate.id} "<whole new content>"'; if this is a different fact, add it with 'machine-memory add "<content>" --create-new'.`,
+          },
         };
   });
 }
@@ -683,11 +702,9 @@ function reviewCandidates(commandCtx: CommandContext, parsed: JsonValue[]) {
         continue;
       }
       const { value } = normalized;
-      // Read before the duplicate check, so the insert can tell whether it missed one.
-      const seenId = yield* newestMemoryId(database);
-      const decline = yield* candidateDecline(database, value);
-      if (decline !== undefined) {
-        results.push({ index, status: "declined", ...decline });
+      const review = yield* reviewCandidate(database, value);
+      if (review.decline !== undefined) {
+        results.push({ index, status: "declined", ...review.decline });
         continue;
       }
       // The candidate names who found it; the parent is who wrote it.
@@ -704,7 +721,7 @@ function reviewCandidates(commandCtx: CommandContext, parsed: JsonValue[]) {
             createdAt: undefined,
             updatedAt: undefined,
           },
-          seenId,
+          review.seenId,
         ),
       );
       if (jsonNumber(inserted?.changes) === 0) {

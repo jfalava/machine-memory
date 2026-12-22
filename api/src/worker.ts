@@ -52,7 +52,10 @@ export const createApiHandlers = ({
     Error,
     RuntimeContext
   >;
-  /** Runs after every handled request; must log its own failures and defects. */
+  /**
+   * Runs after every handled request, before its response is sent, so it must
+   * not wait for the coordinator. Must log its own failures and defects.
+   */
   wake: Effect.Effect<void, never, RuntimeContext>;
 }) =>
   Effect.gen(function* () {
@@ -123,7 +126,7 @@ export default Cloudflare.Worker<{}>()(
       Effect.provideService(Cloudflare.WorkerEnvironment, env),
     );
     const coordinator = yield* VectorCoordinator;
-    const wake = Effect.suspend(() =>
+    const wakeCoordinator = Effect.suspend(() =>
       coordinator.getByName("memory-index").wake(),
     ).pipe(
       Effect.catchCause((cause) =>
@@ -135,13 +138,13 @@ export default Cloudflare.Worker<{}>()(
     );
     // Requests wake the coordinator themselves and it schedules its own
     // retries, so the cron only recovers a wake or an alarm that was lost.
-    yield* Cloudflare.Workers.cron("0 * * * *", () => wake);
+    yield* Cloudflare.Workers.cron("0 * * * *", () => wakeCoordinator);
     const restHandlers = yield* createApiHandlers({
       d1,
       vectorize,
       ai,
       expectedToken,
-      wake,
+      wake: Cloudflare.waitUntil(wakeCoordinator),
     });
     return {
       // handleRestRequest turns every failure and defect into a response.

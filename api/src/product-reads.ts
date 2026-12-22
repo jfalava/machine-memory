@@ -26,6 +26,7 @@ import * as Effect from "effect/Effect";
 import {
   fetchPathTagMap,
   fetchProductRow,
+  fetchProductRows,
   memoryNotFound,
 } from "./api-context";
 import type { ApiContext, ProductHandlers } from "./api-context";
@@ -65,8 +66,13 @@ export const productReadHandlers = (
     Effect.gen(function* () {
       const args = normalizeListRepositoriesArgs(input);
       const query = repositoryStatsSelect(args.limit, args.offset);
-      const rows = yield* ctx.sql.unsafe<JsonObject>(query.sql, query.params);
-      const countRows = yield* ctx.sql.unsafe<JsonObject>(REPOSITORY_COUNT_SQL);
+      const [rows, countRows] = yield* Effect.all(
+        [
+          ctx.sql.unsafe<JsonObject>(query.sql, query.params),
+          ctx.sql.unsafe<JsonObject>(REPOSITORY_COUNT_SQL),
+        ],
+        { concurrency: "unbounded" },
+      );
       const totalCount = jsonNumber(countRows[0]?.total_count) ?? 0;
       const repositories = rows.flatMap((row) => {
         const repository = jsonString(row.repository);
@@ -96,14 +102,7 @@ export const productReadHandlers = (
   get: (input) =>
     Effect.gen(function* () {
       const ids = [...new Set(input.ids)];
-      const placeholders = ids.map(() => "?").join(", ");
-      const rows = yield* ctx.sql.unsafe<JsonObject>(
-        `SELECT * FROM memories WHERE repository = ? AND id IN (${placeholders})`,
-        [input.repository, ...ids],
-      );
-      const byId = new Map(
-        rows.map(toProductRow).map((row) => [row.id, row] as const),
-      );
+      const byId = yield* fetchProductRows(ctx, input.repository, ids);
       // Results come back in the order the ids were asked for.
       const results = ids.flatMap((id) => {
         const row = byId.get(id);
@@ -140,13 +139,15 @@ export const productReadHandlers = (
         args.limit,
         args.offset,
       );
-      const rows = yield* ctx.sql.unsafe<JsonObject>(query.sql, query.params);
       const countQuery = historyCountSelect(args.repository, args.id);
-      const countRows = yield* ctx.sql.unsafe<JsonObject>(
-        countQuery.sql,
-        countQuery.params,
+      const [rows, countRows, current] = yield* Effect.all(
+        [
+          ctx.sql.unsafe<JsonObject>(query.sql, query.params),
+          ctx.sql.unsafe<JsonObject>(countQuery.sql, countQuery.params),
+          fetchProductRow(ctx, args.repository, args.id),
+        ],
+        { concurrency: "unbounded" },
       );
-      const current = yield* fetchProductRow(ctx, args.repository, args.id);
       const totalCount = jsonNumber(countRows[0]?.total_count) ?? 0;
       const results = rows.map(toHistoryRow);
       return {
@@ -166,11 +167,13 @@ export const productReadHandlers = (
     Effect.gen(function* () {
       const args = normalizeMemoryListArgs(input);
       const query = listSelect(args.repository, args, args.limit, args.offset);
-      const rows = yield* ctx.sql.unsafe<JsonObject>(query.sql, query.params);
       const countQuery = listCountSelect(args.repository, args);
-      const countRows = yield* ctx.sql.unsafe<JsonObject>(
-        countQuery.sql,
-        countQuery.params,
+      const [rows, countRows] = yield* Effect.all(
+        [
+          ctx.sql.unsafe<JsonObject>(query.sql, query.params),
+          ctx.sql.unsafe<JsonObject>(countQuery.sql, countQuery.params),
+        ],
+        { concurrency: "unbounded" },
       );
       const totalCount = jsonNumber(countRows[0]?.total_count) ?? 0;
       const results = rows.map(toProductRow);
@@ -187,14 +190,16 @@ export const productReadHandlers = (
 
   doctor: (input) =>
     Effect.gen(function* () {
-      const rows = yield* ctx.sql.unsafe<JsonObject>(
-        `SELECT * FROM memories WHERE repository = ? AND status = 'active' ORDER BY updated_at DESC, id DESC`,
-        [input.repository],
-      );
       const unindexed = unindexedIdsQuery(input.repository);
-      const unindexedRows = yield* ctx.sql.unsafe<JsonObject>(
-        unindexed.sql,
-        unindexed.params,
+      const [rows, unindexedRows] = yield* Effect.all(
+        [
+          ctx.sql.unsafe<JsonObject>(
+            `SELECT * FROM memories WHERE repository = ? AND status = 'active' ORDER BY updated_at DESC, id DESC`,
+            [input.repository],
+          ),
+          ctx.sql.unsafe<JsonObject>(unindexed.sql, unindexed.params),
+        ],
+        { concurrency: "unbounded" },
       );
       return analyzeMemoryDoctor(
         input.repository,
@@ -206,22 +211,24 @@ export const productReadHandlers = (
 
   stats: (input) =>
     Effect.gen(function* () {
-      const rows = yield* ctx.sql.unsafe<JsonObject>(
-        "SELECT * FROM memories WHERE repository = ?",
-        [input.repository],
-      );
       const queries = indexStatusQueries(input.repository);
-      const [counts] = yield* ctx.sql.unsafe<JsonObject>(
-        queries.counts.sql,
-        queries.counts.params,
-      );
-      const failures = yield* ctx.sql.unsafe<JsonObject>(
-        queries.failures.sql,
-        queries.failures.params,
+      const [rows, counts, failures] = yield* Effect.all(
+        [
+          ctx.sql.unsafe<JsonObject>(
+            "SELECT * FROM memories WHERE repository = ?",
+            [input.repository],
+          ),
+          ctx.sql.unsafe<JsonObject>(queries.counts.sql, queries.counts.params),
+          ctx.sql.unsafe<JsonObject>(
+            queries.failures.sql,
+            queries.failures.params,
+          ),
+        ],
+        { concurrency: "unbounded" },
       );
       return {
         ...summarizeMemoryStats(input.repository, rows),
-        index: indexStatusFromRows(counts ?? null, failures),
+        index: indexStatusFromRows(counts[0] ?? null, failures),
       };
     }),
 

@@ -115,12 +115,13 @@ export function readIndexStatus(
 ): Effect.Effect<IndexStatus, MemoryDatabaseError> {
   return Effect.gen(function* () {
     const queries = indexStatusQueries(repository);
-    const counts = yield* database.get(queries.counts.sql, [
-      ...queries.counts.params,
-    ]);
-    const failures = yield* database.all(queries.failures.sql, [
-      ...queries.failures.params,
-    ]);
+    const [counts, failures] = yield* Effect.all(
+      [
+        database.get(queries.counts.sql, [...queries.counts.params]),
+        database.all(queries.failures.sql, [...queries.failures.params]),
+      ],
+      { concurrency: "unbounded" },
+    );
     return indexStatusFromRows(
       toContractValue(counts ?? null),
       failures.map(toContractValue),

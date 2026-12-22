@@ -54,19 +54,23 @@ export default Cloudflare.Worker<{ API: Cloudflare.Worker }>()(
           : readStoredSecret(name).pipe(Effect.map(Redacted.value)),
       );
     const oauthResources = Effect.gen(function* () {
-      const apiToken = yield* readStoredSecret("MACHINE_MEMORY_DB_TOKEN");
-      const oauthConfig = yield* Effect.all({
-        githubClientId: optionalSecret("MACHINE_MEMORY_GITHUB_CLIENT_ID"),
-        githubClientSecret: optionalSecret(
-          "MACHINE_MEMORY_GITHUB_CLIENT_SECRET",
-        ),
-        githubAllowedUserId: optionalSecret(
-          "MACHINE_MEMORY_GITHUB_ALLOWED_USER_ID",
-        ),
-        cookieEncryptionKey: optionalSecret(
-          "MACHINE_MEMORY_COOKIE_ENCRYPTION_KEY",
-        ),
-      });
+      // Every request reads these before anything else, so read them together.
+      const { apiToken, ...oauthConfig } = yield* Effect.all(
+        {
+          apiToken: readStoredSecret("MACHINE_MEMORY_DB_TOKEN"),
+          githubClientId: optionalSecret("MACHINE_MEMORY_GITHUB_CLIENT_ID"),
+          githubClientSecret: optionalSecret(
+            "MACHINE_MEMORY_GITHUB_CLIENT_SECRET",
+          ),
+          githubAllowedUserId: optionalSecret(
+            "MACHINE_MEMORY_GITHUB_ALLOWED_USER_ID",
+          ),
+          cookieEncryptionKey: optionalSecret(
+            "MACHINE_MEMORY_COOKIE_ENCRYPTION_KEY",
+          ),
+        },
+        { concurrency: "unbounded" },
+      );
       return {
         api: apiFetcher,
         apiToken: Redacted.value(apiToken),

@@ -31,6 +31,7 @@ import {
   selectReviewCandidates,
   SEARCH_LIMIT_DEFAULT,
   isoTimestamp,
+  withNewestMemoryId,
 } from "@machine-memory/contract";
 import type {
   ScoreBreakdown,
@@ -670,18 +671,6 @@ export function getMemoryById(
     .pipe(Effect.map((row) => (row ? normalizeSqliteRow(row) : null)));
 }
 
-/**
- * The newest memory id, read before a near-duplicate check so the insert can
- * refuse when a memory joined the repository after it (noMemoryAddedSinceCondition).
- */
-export function newestMemoryId(
-  database: MemoryDatabaseApi,
-): Effect.Effect<number, MemoryDatabaseError> {
-  return database
-    .get(NEWEST_MEMORY_ID_SQL)
-    .pipe(Effect.map((row) => jsonNumber(jsonObject(row)?.id) ?? 0));
-}
-
 /** The active memories that best match a topic query, strongest first. */
 export function findMemoryMatches(
   database: MemoryDatabaseApi,
@@ -724,17 +713,31 @@ export function findMemoryByMatch(
   );
 }
 
+/**
+ * Active memories nearest to a prospective one, strongest first, and
+ * `seenId`, the newest memory id in the same snapshot, so the insert can
+ * refuse when a memory joined the repository after it
+ * (noMemoryAddedSinceCondition).
+ */
 export function detectPotentialConflicts(
   database: MemoryDatabaseApi,
   payload: { content: string; tags?: string; context?: string },
   options: { excludeId?: number; limit?: number } = {},
-): Effect.Effect<JsonObject[], MemoryDatabaseError> {
+): Effect.Effect<
+  { seenId: number; neighbours: JsonObject[] },
+  MemoryDatabaseError
+> {
   const terms = extractTerms(
     [payload.content, payload.tags ?? "", payload.context ?? ""].join(" "),
   );
   const ftsQuery = buildFtsQuery(terms);
   if (!ftsQuery) {
-    return Effect.succeed([]);
+    return database.get(NEWEST_MEMORY_ID_SQL).pipe(
+      Effect.map((row) => ({
+        seenId: jsonNumber(jsonObject(row)?.id) ?? 0,
+        neighbours: [],
+      })),
+    );
   }
 
   const clauses = [
@@ -753,21 +756,32 @@ export function detectPotentialConflicts(
 
   return database
     .all(
-      `SELECT m.*, bm25(memories_fts) AS fts_rank
+      withNewestMemoryId(`SELECT m.*, bm25(memories_fts) AS fts_rank
        FROM memories m
        JOIN memories_fts ON m.id = memories_fts.rowid
        WHERE ${clauses.join(" AND ")}
        ORDER BY bm25(memories_fts)
-       LIMIT ${Number(options.limit ?? 5)}`,
+       LIMIT ${Number(options.limit ?? 5)}`),
       params,
     )
     .pipe(
-      Effect.map((rows) =>
-        // Identifiers make a record that names the same path or symbol a strong match.
-        scoreRowsWithDetails(rows, terms, {
-          identifiers: extractQueryIdentifiers(payload.content),
-        }),
-      ),
+      Effect.map((rows) => {
+        const found = rows.map((row) => {
+          const { newest_id, ...neighbour } = jsonObject(row) ?? {};
+          return { newest_id, neighbour };
+        });
+        return {
+          seenId: jsonNumber(found[0]?.newest_id) ?? 0,
+          // Identifiers make a record that names the same path or symbol a strong match.
+          neighbours: scoreRowsWithDetails(
+            found
+              .map(({ neighbour }) => neighbour)
+              .filter((neighbour) => neighbour.id !== null),
+            terms,
+            { identifiers: extractQueryIdentifiers(payload.content) },
+          ),
+        };
+      }),
     );
 }
 
