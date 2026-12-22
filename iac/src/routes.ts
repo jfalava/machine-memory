@@ -22,8 +22,11 @@ const DOCS_MOUNTS = [
   "/fonts",
 ];
 
-/** Root-level docs files, which cover nothing beneath them. */
+/** Single docs files outside those mounts, which cover nothing beneath them. */
 const DOCS_FILES = [
+  "index.md",
+  ".well-known/ard.json",
+  ".well-known/ai-catalog.json",
   "llms.txt",
   "llms-full.txt",
   "robots.txt",
