@@ -25,7 +25,7 @@ import type {
 } from "@machine-memory/contract";
 import * as Effect from "effect/Effect";
 
-import { fetchProductRow, fetchSearchCandidates } from "./api-context";
+import { fetchProductRows, fetchSearchCandidates } from "./api-context";
 import type { ApiContext, ProductHandlers } from "./api-context";
 import { badRequest } from "./http-failure";
 import { neighborhoodSelect } from "./product-api";
@@ -77,31 +77,6 @@ function passesSearchFilters(args: MemoryQueryArgs, row: MemoryRow): boolean {
   );
 }
 
-const resolveSemanticMatch = (
-  ctx: ApiContext,
-  args: MemoryQueryArgs,
-  match: { id: string; score: number },
-  query: MatchQuery,
-) =>
-  Effect.gen(function* () {
-    const id = Number(match.id);
-    if (!Number.isInteger(id)) {
-      return undefined;
-    }
-    const row = yield* fetchProductRow(ctx, args.repository, id);
-    if (!row) {
-      return undefined;
-    }
-    if (!passesSearchFilters(args, row)) {
-      return undefined;
-    }
-    return scoredResultRow({
-      ...row,
-      ...assessRowMatch(row, query, match.score),
-      score: match.score,
-    });
-  });
-
 const fetchSemanticScored = (
   ctx: ApiContext,
   args: MemoryQueryArgs,
@@ -115,14 +90,23 @@ const fetchSemanticScored = (
       semanticCandidateCount(args.limit),
       args,
     );
-    const collected: ScoredResult[] = [];
-    for (const candidate of matches) {
-      const row = yield* resolveSemanticMatch(ctx, args, candidate, match);
-      if (row) {
-        collected.push(row);
-      }
-    }
-    return collected;
+    const rows = yield* fetchProductRows(
+      ctx,
+      args.repository,
+      matches.map((candidate) => Number(candidate.id)).filter(Number.isInteger),
+    );
+    return matches.flatMap((candidate): ScoredResult[] => {
+      const row = rows.get(Number(candidate.id));
+      return row === undefined || !passesSearchFilters(args, row)
+        ? []
+        : [
+            scoredResultRow({
+              ...row,
+              ...assessRowMatch(row, match, candidate.score),
+              score: candidate.score,
+            }),
+          ];
+    });
   });
 
 const keywordResults = (ctx: ApiContext, args: MemoryQueryArgs) =>
@@ -155,17 +139,15 @@ const hybridResults = (ctx: ApiContext, args: MemoryQueryArgs) =>
       identifiers: extractQueryIdentifiers(args.query),
     };
     const ftsQuery = buildFtsQuery(terms);
-    const keyword =
-      ftsQuery === undefined
-        ? []
-        : yield* fetchKeywordScored(
-            ctx,
-            args,
-            ftsQuery,
-            FTS_CANDIDATE_LIMIT,
-            match,
-          );
-    const semantic = yield* fetchSemanticScored(ctx, args, match);
+    const [keyword, semantic] = yield* Effect.all(
+      [
+        ftsQuery === undefined
+          ? Effect.succeed<ScoredResult[]>([])
+          : fetchKeywordScored(ctx, args, ftsQuery, FTS_CANDIDATE_LIMIT, match),
+        fetchSemanticScored(ctx, args, match),
+      ],
+      { concurrency: "unbounded" },
+    );
     // Reciprocal-rank fusion compares ranks rather than unrelated lexical
     // and cosine score scales. Overlapping results receive both contributions.
     const byId = new Map<number, ScoredResult>();
@@ -237,22 +219,25 @@ export const productSearchHandlers = (
       const ftsQuery = buildFtsQuery(
         uniqueLowerPreserveOrder([...pathTerms, ...queryTerms]),
       );
-      const ftsRows =
-        ftsQuery === undefined
-          ? []
-          : yield* fetchSearchCandidates(ctx, ftsQuery, args.repository, args);
       const select = neighborhoodSelect({
         repository: args.repository,
         filters: args,
         tagHints: neighborhood.tagHints,
         pathHints: neighborhood.pathHints,
       });
-      const neighborhoodRows =
-        select === undefined
-          ? []
-          : (yield* ctx.sql.unsafe<JsonObject>(select.sql, select.params)).map(
-              toRankedRow,
-            );
+      const [ftsRows, neighborhoodRows] = yield* Effect.all(
+        [
+          ftsQuery === undefined
+            ? Effect.succeed([])
+            : fetchSearchCandidates(ctx, ftsQuery, args.repository, args),
+          select === undefined
+            ? Effect.succeed([])
+            : ctx.sql
+                .unsafe<JsonObject>(select.sql, select.params)
+                .pipe(Effect.map((rows) => rows.map(toRankedRow))),
+        ],
+        { concurrency: "unbounded" },
+      );
       const match = {
         terms: scoreTerms,
         identifiers: fileIdentifiers(files),

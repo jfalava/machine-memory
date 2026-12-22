@@ -80,6 +80,20 @@ export const fetchProductRow = (
     return toProductRow(first);
   });
 
+/** The memories of `repository` among `ids`, by id, read in one query. */
+export const fetchProductRows = (
+  ctx: ApiContext,
+  repository: string,
+  ids: readonly number[],
+) =>
+  Effect.gen(function* () {
+    const rows = yield* ctx.sql.unsafe<JsonObject>(
+      `SELECT * FROM memories WHERE repository = ? AND id IN (SELECT value FROM json_each(?))`,
+      [repository, JSON.stringify(ids)],
+    );
+    return new Map(rows.map(toProductRow).map((row) => [row.id, row] as const));
+  });
+
 /**
  * 404 for an id missing from `repository`. Ids are unique across repositories,
  * so the error names the repository that does hold the id.
