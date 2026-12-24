@@ -4,12 +4,6 @@
 $ErrorActionPreference = "Stop"
 
 $repo = "jfalava/machine-memory"
-$installDirectory = if ($env:MACHINE_MEMORY_INSTALL_DIR) {
-  $env:MACHINE_MEMORY_INSTALL_DIR
-} else {
-  Join-Path $HOME ".local/bin"
-}
-
 if ($env:OS -eq "Windows_NT") {
   $platform = "windows"
 } else {
@@ -19,6 +13,15 @@ if ($env:OS -eq "Windows_NT") {
     "Linux" { "linux"; break }
     default { throw "Unsupported operating system: $uname" }
   }
+}
+
+$legacyDirectory = Join-Path $HOME ".local/bin"
+$installDirectory = if ($env:MACHINE_MEMORY_INSTALL_DIR) {
+  $env:MACHINE_MEMORY_INSTALL_DIR
+} elseif ($platform -eq "windows") {
+  Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "Programs\machine-memory"
+} else {
+  $legacyDirectory
 }
 
 $rawArchitecture = if ($env:PROCESSOR_ARCHITEW6432) {
@@ -85,8 +88,44 @@ try {
   Move-Item -LiteralPath $temporaryBinary -Destination (Join-Path $installDirectory $binary) -Force
 
   Write-Host "Installed machine-memory at $(Join-Path $installDirectory $binary)"
-  if (":$($env:PATH):" -notlike "*:$($installDirectory):*") {
-    Write-Host "Add $installDirectory to your user PATH if it is not already there."
+
+  if ($platform -eq "windows" -and -not $env:MACHINE_MEMORY_INSTALL_DIR) {
+    # Read the raw registry value: [Environment]::GetEnvironmentVariable would
+    # expand entries such as %USERPROFILE%, and writing them back would freeze them.
+    $userPath = [string](Get-Item -LiteralPath "HKCU:\Environment").GetValue("Path", "", "DoNotExpandEnvironmentNames")
+    $userEntries = @($userPath -split ";" | Where-Object { $_ })
+    $expandedEntries = @($userEntries | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd("\") })
+    if ($expandedEntries -notcontains $installDirectory) {
+      $newUserPath = ($userEntries + $installDirectory) -join ";"
+      New-ItemProperty -LiteralPath "HKCU:\Environment" -Name "Path" -Value $newUserPath -PropertyType ExpandString -Force | Out-Null
+      # Registry writes do not notify running programs. Setting and clearing a
+      # throwaway user variable does, so new terminals see the new PATH.
+      $signal = "machine-memory-" + [Guid]::NewGuid().ToString("N")
+      [Environment]::SetEnvironmentVariable($signal, "1", "User")
+      [Environment]::SetEnvironmentVariable($signal, [NullString]::Value, "User")
+      Write-Host "Added $installDirectory to your user PATH."
+    }
+
+    # Earlier installers used ~/.local/bin, where a leftover copy could shadow this one.
+    $legacyBinary = Join-Path $legacyDirectory $binary
+    if (Test-Path -LiteralPath $legacyBinary -PathType Leaf) {
+      try {
+        Remove-Item -LiteralPath $legacyBinary -Force
+        Write-Host "Removed the previous install at $legacyBinary"
+      } catch {
+        Write-Warning "Could not remove the previous install at ${legacyBinary}: $_ Delete it so it does not run instead of the new one."
+      }
+    }
+  }
+
+  $pathSeparator = [System.IO.Path]::PathSeparator
+  $sessionEntries = @($env:PATH -split $pathSeparator | ForEach-Object { $_.TrimEnd("\") })
+  if ($sessionEntries -notcontains $installDirectory.TrimEnd("\")) {
+    if ($platform -eq "windows" -and -not $env:MACHINE_MEMORY_INSTALL_DIR) {
+      $env:PATH = "$($env:PATH.TrimEnd($pathSeparator))$pathSeparator$installDirectory"
+    } else {
+      Write-Host "Add $installDirectory to your user PATH if it is not already there."
+    }
   }
 } finally {
   if (Test-Path -LiteralPath $temporaryDirectory) {
