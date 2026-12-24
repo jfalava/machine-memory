@@ -58,8 +58,13 @@ $temporaryBinary = Join-Path $installDirectory (".$binary." + [Guid]::NewGuid().
 try {
   New-Item -ItemType Directory -Force -Path $extractedDirectory | Out-Null
   Write-Host "Downloading machine-memory for $platform/$architecture..."
-  Invoke-WebRequest -UseBasicParsing -Uri $downloadUrl -OutFile $archive
-  Invoke-WebRequest -UseBasicParsing -Uri $checksumsUrl -OutFile $checksumsFile
+  # Windows PowerShell 5.1 redraws its progress bar so often that it slows the
+  # download badly. The child scope keeps the setting out of the user's session.
+  & {
+    $ProgressPreference = "SilentlyContinue"
+    Invoke-WebRequest -UseBasicParsing -Uri $downloadUrl -OutFile $archive
+    Invoke-WebRequest -UseBasicParsing -Uri $checksumsUrl -OutFile $checksumsFile
+  }
 
   $expectedChecksum = $null
   foreach ($line in Get-Content -LiteralPath $checksumsFile) {
