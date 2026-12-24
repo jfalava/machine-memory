@@ -16,7 +16,7 @@
     },
     "api": {
       "name": "@machine-memory/api",
-      "version": "0.33.2",
+      "version": "0.34.0",
       "dependencies": {
         "@alchemy.run/cloudflare": "catalog:iac",
         "@cloudflare/workers-types": "catalog:types",
@@ -37,7 +37,7 @@
     },
     "cli": {
       "name": "@machine-memory/cli",
-      "version": "0.33.2",
+      "version": "0.34.0",
       "bin": {
         "machine-memory": "src/app.ts",
       },
@@ -57,7 +57,7 @@
     },
     "contract": {
       "name": "@machine-memory/contract",
-      "version": "0.33.2",
+      "version": "0.34.0",
       "dependencies": {
         "effect": "catalog:effect",
       },
@@ -70,7 +70,7 @@
     },
     "docs": {
       "name": "@machine-memory/docs",
-      "version": "0.33.2",
+      "version": "0.34.0",
       "dependencies": {
         "@cloudflare/nimbus-docs": "0.20.2",
         "@iconify-json/ph": "1.2.2",
@@ -121,7 +121,7 @@
     },
     "mcp": {
       "name": "@machine-memory/mcp",
-      "version": "0.33.2",
+      "version": "0.34.0",
       "dependencies": {
         "@alchemy.run/cloudflare": "catalog:iac",
         "@cloudflare/workers-oauth-provider": "1.4.0",
