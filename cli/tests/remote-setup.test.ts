@@ -10,7 +10,7 @@ import { CommandError } from "@/effect/errors";
 
 const localEnv = {
   MACHINE_MEMORY_DB_URL: undefined,
-  MACHINE_MEMORY_DB_TOKEN: undefined,
+  MACHINE_MEMORY_API_TOKEN: undefined,
   MACHINE_MEMORY_DB_PATH: undefined,
 } satisfies Record<string, string | undefined>;
 
@@ -21,7 +21,7 @@ describe("loadCurrentRemoteConfig", () => {
       {
         ...localEnv,
         MACHINE_MEMORY_DB_URL: "https://example.workers.dev",
-        MACHINE_MEMORY_DB_TOKEN: "env-token",
+        MACHINE_MEMORY_API_TOKEN: "env-token",
       },
       async () => {
         loaded += 1;

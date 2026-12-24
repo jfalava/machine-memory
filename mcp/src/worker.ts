@@ -57,7 +57,7 @@ export default Cloudflare.Worker<{ API: Cloudflare.Worker }>()(
       // Every request reads these before anything else, so read them together.
       const { apiToken, ...oauthConfig } = yield* Effect.all(
         {
-          apiToken: readStoredSecret("MACHINE_MEMORY_DB_TOKEN"),
+          apiToken: readStoredSecret("MACHINE_MEMORY_API_TOKEN"),
           githubClientId: optionalSecret("MACHINE_MEMORY_GITHUB_CLIENT_ID"),
           githubClientSecret: optionalSecret(
             "MACHINE_MEMORY_GITHUB_CLIENT_SECRET",

@@ -10,10 +10,10 @@ Sandboxes (Amp orbs, CI, locked-down Linux) often cannot use the OS keychain. MC
 
 ## MCP vs CLI credentials
 
-| Path               | Auth                                                              | Sandbox notes                                                                                           |
-| ------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **MCP** `/mcp`     | GitHub OAuth 2.1 in the browser, or a code entered at `/activate` | No `MACHINE_MEMORY_DB_TOKEN`. Cookie signing uses `MACHINE_MEMORY_COOKIE_ENCRYPTION_KEY` on the Worker. |
-| **CLI** `--remote` | Worker URL + bearer token                                         | Needs keychain **or** repo-root `.env` (below).                                                         |
+| Path               | Auth                                                              | Sandbox notes                                                                                            |
+| ------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **MCP** `/mcp`     | GitHub OAuth 2.1 in the browser, or a code entered at `/activate` | No `MACHINE_MEMORY_API_TOKEN`. Cookie signing uses `MACHINE_MEMORY_COOKIE_ENCRYPTION_KEY` on the Worker. |
+| **CLI** `--remote` | Worker URL + bearer token                                         | Needs keychain **or** repo-root `.env` (below).                                                          |
 
 MCP clients never read your local keychain or `.env` token. If OAuth fails, see [MCP troubleshooting](/troubleshooting/mcp).
 
@@ -23,7 +23,7 @@ When Bun Secrets / libsecret / macOS keychain is unavailable, put credentials in
 
 ```dotenv
 MACHINE_MEMORY_DB_URL=https://your-worker.example
-MACHINE_MEMORY_DB_TOKEN=your-worker-token
+MACHINE_MEMORY_API_TOKEN=your-worker-token
 ```
 
 - URL may be the Worker origin or `…/query`; the CLI normalizes to `/query`.
@@ -34,7 +34,7 @@ If the keychain is unreachable, the CLI suggests `.env` instead of forcing `remo
 
 ## Amp orbs and project secrets
 
-- Inject `MACHINE_MEMORY_DB_URL` and `MACHINE_MEMORY_DB_TOKEN` (and Cloudflare deploy secrets if you deploy from the orb) as **project/workspace secrets**, not only a laptop keychain.
+- Inject `MACHINE_MEMORY_DB_URL` and `MACHINE_MEMORY_API_TOKEN` (and Cloudflare deploy secrets if you deploy from the orb) as **project/workspace secrets**, not only a laptop keychain.
 - After changing secrets, restart orb processes so children see the new env (`amp orb restart-processes` when applicable).
 - Trim whitespace on `CLOUDFLARE_ACCOUNT_ID` / tokens; a trailing space makes Wrangler reject the account id as invalid.
 

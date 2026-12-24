@@ -35,7 +35,7 @@ export type DeployWorkers = {
 const SecretName = Schema.NonEmptyString;
 const SecretsStoreConfigSchema = Schema.Struct({
   storeId: Schema.NonEmptyString,
-  dbToken: SecretName,
+  apiToken: SecretName,
   oauth: Schema.optionalKey(
     Schema.Struct({
       githubClientId: SecretName,

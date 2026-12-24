@@ -25,7 +25,7 @@ export function storedRemoteCredentialsError(
       command,
       "Stored remote credentials are invalid.",
       cause,
-      "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN, or overwrite them with machine-memory remote setup --url <worker-url> --token <worker-token>.",
+      "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN, or overwrite them with machine-memory remote setup --url <worker-url> --token <worker-token>.",
     );
   }
   return commandError(
@@ -34,7 +34,7 @@ export function storedRemoteCredentialsError(
     cause,
     // init takes no --url or --token; it reads the environment variables.
     command === "init"
-      ? "Unlock the OS keychain, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN, then rerun init."
-      : "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN.",
+      ? "Unlock the OS keychain, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN, then rerun init."
+      : "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN.",
   );
 }

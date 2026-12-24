@@ -35,7 +35,7 @@ export function helpPayload() {
     description:
       "Persistent project-scoped memory for LLM agents. Stores facts, decisions, references, status snapshots, and other project context in a remote Cloudflare D1 database (--remote) or a local SQLite database (--local) so future agent sessions can recall them.",
     database:
-      "Every database-backed command requires exactly one of --local or --remote. Remote credentials come from MACHINE_MEMORY_DB_URL/MACHINE_MEMORY_DB_TOKEN or the OS keychain.",
+      "Every database-backed command requires exactly one of --local or --remote. Remote credentials come from MACHINE_MEMORY_DB_URL/MACHINE_MEMORY_API_TOKEN or the OS keychain.",
     embedding_budget: {
       limit:
         "A memory's embedded text is at most 2,000 UTF-8 bytes. Longer writes are refused before anything is stored, and the error says how many bytes to remove.",

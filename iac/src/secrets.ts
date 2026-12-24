@@ -16,7 +16,7 @@ export function bindApplicationSecrets(
     if (config === undefined) {
       return yield* Effect.die(
         new Error(
-          "Deployment requires secretsStore.storeId and secretsStore.dbToken in machine-memory.deploy.json. Configure existing Secrets Store secret names, not secret values.",
+          "Deployment requires secretsStore.storeId and secretsStore.apiToken in machine-memory.deploy.json. Configure existing Secrets Store secret names, not secret values.",
         ),
       );
     }
@@ -26,7 +26,7 @@ export function bindApplicationSecrets(
       storeId: config.storeId,
       secretName,
     });
-    const token = binding("MACHINE_MEMORY_DB_TOKEN", config.dbToken);
+    const token = binding("MACHINE_MEMORY_API_TOKEN", config.apiToken);
     const oauth = config.oauth;
     yield* api.bind`application-secrets`({ bindings: [token] });
     yield* mcp.bind`application-secrets`({

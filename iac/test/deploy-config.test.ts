@@ -63,7 +63,7 @@ test("file supplies domain, docs false, and worker names", () => {
         workers: { router: "r1", api: "a1", mcp: "m1", docs: "d1" },
         secretsStore: {
           storeId: "store-1",
-          dbToken: "db-token",
+          apiToken: "api-token",
         },
       }),
     );
@@ -81,7 +81,7 @@ test("file supplies domain, docs false, and worker names", () => {
     expect(config.configPath).toBe(path);
     expect(config.secretsStore).toEqual({
       storeId: "store-1",
-      dbToken: "db-token",
+      apiToken: "api-token",
     });
   });
 });
@@ -140,12 +140,12 @@ test("preserves Secrets Store names as deployment references", () => {
     writeFileSync(
       path,
       JSON.stringify({
-        secretsStore: { storeId: "store-1", dbToken: "db-token-name" },
+        secretsStore: { storeId: "store-1", apiToken: "api-token-name" },
       }),
     );
     expect(loadDeployConfig({ configPath: path }).secretsStore).toEqual({
       storeId: "store-1",
-      dbToken: "db-token-name",
+      apiToken: "api-token-name",
     });
   });
 });

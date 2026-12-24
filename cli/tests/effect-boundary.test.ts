@@ -496,7 +496,7 @@ describe("Effect application boundaries", () => {
     expect(
       databaseConfig({
         MACHINE_MEMORY_DB_URL: "https://memory.example/query",
-        MACHINE_MEMORY_DB_TOKEN: "secret",
+        MACHINE_MEMORY_API_TOKEN: "secret",
       }),
     ).toEqual({
       kind: "remote",
@@ -506,7 +506,7 @@ describe("Effect application boundaries", () => {
     expect(
       databaseConfig({
         MACHINE_MEMORY_DB_URL: "https://memory.example",
-        MACHINE_MEMORY_DB_TOKEN: "secret",
+        MACHINE_MEMORY_API_TOKEN: "secret",
       }),
     ).toEqual({
       kind: "remote",
@@ -517,7 +517,7 @@ describe("Effect application boundaries", () => {
       loadDatabaseConfig(
         {
           MACHINE_MEMORY_DB_URL: "https://memory.example",
-          MACHINE_MEMORY_DB_TOKEN: "secret",
+          MACHINE_MEMORY_API_TOKEN: "secret",
         },
         { local: false, remote: true },
       ),
@@ -531,7 +531,7 @@ describe("Effect application boundaries", () => {
       databaseConfig(
         {
           MACHINE_MEMORY_DB_URL: "https://memory.example/query",
-          MACHINE_MEMORY_DB_TOKEN: "secret",
+          MACHINE_MEMORY_API_TOKEN: "secret",
         },
         { local: true, remote: false },
       ),

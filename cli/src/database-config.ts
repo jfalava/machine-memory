@@ -70,7 +70,7 @@ export function databaseConfig(
     return {
       kind: "remote",
       url: normalizeRemoteUrl(url),
-      token: environment["MACHINE_MEMORY_DB_TOKEN"],
+      token: environment["MACHINE_MEMORY_API_TOKEN"],
     };
   }
   if (environment["MACHINE_MEMORY_DB_PATH"]?.trim()) {
@@ -88,7 +88,7 @@ async function storedRemoteConfig(
   } catch (error) {
     if (required) {
       throw new Error(
-        `Remote backend requested, but stored credentials could not be read from the OS keychain. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN. ${String(error)}`,
+        `Remote backend requested, but stored credentials could not be read from the OS keychain. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN. ${String(error)}`,
         { cause: error },
       );
     }
@@ -97,7 +97,7 @@ async function storedRemoteConfig(
   if (!stored) {
     if (required) {
       throw new Error(
-        "Remote backend requested, but no remote credentials are configured. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' if not already done.",
+        "Remote backend requested, but no remote credentials are configured. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN or run 'machine-memory remote setup' if not already done.",
       );
     }
     return undefined;
@@ -186,14 +186,14 @@ function parseRemoteCredentials(stored: string): RemoteCredentials {
     parsed = parseJson(stored);
   } catch (error) {
     throw new Error(
-      `Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' again to overwrite them. ${String(error)}`,
+      `Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN or run 'machine-memory remote setup' again to overwrite them. ${String(error)}`,
       { cause: error },
     );
   }
   const candidate = jsonObject(parsed);
   if (candidate === undefined) {
     throw new Error(
-      "Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' again to overwrite them.",
+      "Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN or run 'machine-memory remote setup' again to overwrite them.",
     );
   }
   const url = jsonString(candidate.url);
@@ -205,7 +205,7 @@ function parseRemoteCredentials(stored: string): RemoteCredentials {
     token.length === 0
   ) {
     throw new Error(
-      "Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' again to overwrite them.",
+      "Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN or run 'machine-memory remote setup' again to overwrite them.",
     );
   }
   return {
