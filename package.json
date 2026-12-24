@@ -11,9 +11,9 @@
     ],
     "catalogs": {
       "effect": {
-        "@effect/platform-node": "4.2.0",
-        "@effect/platform-bun": "4.2.0",
-        "effect": "4.2.0"
+        "@effect/platform-node": "4.2.2",
+        "@effect/platform-bun": "4.2.2",
+        "effect": "4.2.2"
       },
       "types": {
         "bun-types": "1.5.0",
@@ -27,7 +27,7 @@
       },
       "build": {
         "@effect/tsgo": "0.79.0",
-        "@jfalava/ts-standard": "0.7.0",
+        "@jfalava/ts-standard": "0.7.1",
         "@oxlint/plugins": "1.98.0",
         "oxfmt": "0.83.0",
         "oxlint": "1.98.0",
@@ -67,7 +67,7 @@
     "tsrs": "catalog:build"
   },
   "overrides": {
-    "effect": "4.2.0"
+    "effect": "4.2.2"
   },
   "packageManager": "bun@1.5.0",
   "patchedDependencies": {
