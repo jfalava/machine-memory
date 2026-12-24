@@ -32,7 +32,7 @@ test.each([false, true])(
       Effect.gen(function* () {
         const api = yield* Api;
         const mcp = yield* Mcp;
-        const secrets = { storeId: "test-store", dbToken: "rest-bearer" };
+        const secrets = { storeId: "test-store", apiToken: "rest-bearer" };
         yield* bindApplicationSecrets(
           api,
           mcp,
@@ -77,7 +77,7 @@ test.each([false, true])(
     expect(compiled.resources).toHaveProperty("machine-memory-mcp");
     const token = {
       type: "secrets_store_secret",
-      name: "MACHINE_MEMORY_DB_TOKEN",
+      name: "MACHINE_MEMORY_API_TOKEN",
       storeId: "test-store",
       secretName: "rest-bearer",
     };

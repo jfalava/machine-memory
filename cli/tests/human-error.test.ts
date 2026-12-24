@@ -18,7 +18,7 @@ describe("human command failure output", () => {
         message:
           "Could not read stored remote credentials from the OS keychain.",
         cause: undefined,
-        hint: "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN.",
+        hint: "Unlock the OS keychain, pass --url and --token, or set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN.",
       }),
       ui,
     );
@@ -54,7 +54,7 @@ describe("stored remote credential errors", () => {
   it("hints at overwrite when stored credentials are invalid", () => {
     const error = storedRemoteCredentialsError(
       new Error(
-        "Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN or run 'machine-memory remote setup' again to overwrite them.",
+        "Stored remote credentials are invalid. Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN or run 'machine-memory remote setup' again to overwrite them.",
       ),
       "remote setup",
     );
@@ -77,7 +77,7 @@ describe("stored remote credential errors", () => {
     );
     expect(error.hint).toContain("Unlock the OS keychain");
     expect(error.hint).toContain("--url");
-    expect(error.hint).toContain("MACHINE_MEMORY_DB_TOKEN");
+    expect(error.hint).toContain("MACHINE_MEMORY_API_TOKEN");
   });
 });
 

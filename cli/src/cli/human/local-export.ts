@@ -159,14 +159,14 @@ export function handleLocalExport(context: CommandContext) {
             ? cause.message
             : "Could not load remote credentials.",
           cause,
-          "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN, or run machine-memory remote setup.",
+          "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN, or run machine-memory remote setup.",
         ),
     });
     if (remote.kind !== "remote") {
       return yield* migrationCommandError(
         "Local export requires configured remote credentials.",
         undefined,
-        "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN, or run machine-memory remote setup.",
+        "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN, or run machine-memory remote setup.",
       );
     }
 

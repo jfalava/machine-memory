@@ -1,0 +1,29 @@
+name: Windows installer
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - docs/public/install.ps1
+      - docs/scripts/test-install.ps1
+      - .github/workflows/installer.yml
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # `powershell` is Windows PowerShell 5.1, which ships with Windows; `pwsh` is PowerShell 7.
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File docs/scripts/test-install.ps1

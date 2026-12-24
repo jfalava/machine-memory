@@ -133,7 +133,7 @@ export function remoteSetup(context: CommandContext) {
       catch: (cause) =>
         commandError("Could not store credentials in the OS keychain.", {
           cause,
-          hint: "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_DB_TOKEN instead.",
+          hint: "Set MACHINE_MEMORY_DB_URL and MACHINE_MEMORY_API_TOKEN instead.",
         }),
     });
 
@@ -287,7 +287,7 @@ export function remoteProvision(context: CommandContext) {
         "Secrets Store references are required for deployment.",
         {
           command: "remote provision",
-          hint: "Set secretsStore.storeId and secretsStore.dbToken in --config. Values remain in Cloudflare Secrets Store.",
+          hint: "Set secretsStore.storeId and secretsStore.apiToken in --config. Values remain in Cloudflare Secrets Store.",
         },
       );
     }
@@ -345,7 +345,7 @@ async function runAlchemyDeploy(
 ): Promise<{ url: string; output: string; failure: Error | undefined }> {
   const directory = remoteStackDirectory();
   const applicationSecrets = new Set([
-    "MACHINE_MEMORY_DB_TOKEN",
+    "MACHINE_MEMORY_API_TOKEN",
     "MACHINE_MEMORY_GITHUB_CLIENT_ID",
     "MACHINE_MEMORY_GITHUB_CLIENT_SECRET",
     "MACHINE_MEMORY_GITHUB_ALLOWED_USER_ID",

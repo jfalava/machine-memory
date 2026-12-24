@@ -13,7 +13,7 @@
   },
   "secretsStore": {
     "storeId": "6722243507114af69e9626e2a66436d0",
-    "dbToken": "MACHINE_MEMORY_DB_TOKEN",
+    "apiToken": "MACHINE_MEMORY_API_TOKEN",
     "oauth": {
       "githubClientId": "MACHINE_MEMORY_GITHUB_CLIENT_ID",
       "githubClientSecret": "MACHINE_MEMORY_GITHUB_CLIENT_SECRET",

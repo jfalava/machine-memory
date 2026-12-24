@@ -703,7 +703,7 @@ describe("CLI integration", () => {
     const status = async (token: string, port = address.port) => {
       const result = await runCliStdout(cwd, dbPath, ["remote", "status"], {
         MACHINE_MEMORY_DB_URL: `http://127.0.0.1:${port}/query`,
-        MACHINE_MEMORY_DB_TOKEN: token,
+        MACHINE_MEMORY_API_TOKEN: token,
       });
       return { code: result.code, json: decodeCliOutput(result.stdout) };
     };
@@ -2741,7 +2741,7 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("PRAGMA use
             ...process.env,
             MACHINE_MEMORY_DB_PATH: dbPath,
             MACHINE_MEMORY_DB_URL: `http://127.0.0.1:${address.port}/query`,
-            MACHINE_MEMORY_DB_TOKEN: "test-token",
+            MACHINE_MEMORY_API_TOKEN: "test-token",
           },
         },
       );

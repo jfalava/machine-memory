@@ -122,7 +122,7 @@ export default Cloudflare.Worker<{}>()(
     const vectorize = yield* Cloudflare.Vectorize.SearchIndex(vectorIndex);
     const ai = yield* Cloudflare.Workers.AI();
     const env = yield* Cloudflare.WorkerEnvironment;
-    const expectedToken = readStoredSecret("MACHINE_MEMORY_DB_TOKEN").pipe(
+    const expectedToken = readStoredSecret("MACHINE_MEMORY_API_TOKEN").pipe(
       Effect.provideService(Cloudflare.WorkerEnvironment, env),
     );
     const coordinator = yield* VectorCoordinator;

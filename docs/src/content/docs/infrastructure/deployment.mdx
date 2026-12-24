@@ -90,7 +90,7 @@ Copy [`machine-memory.deploy.example.json`](https://github.com/jfalava/machine-m
   },
   "secretsStore": {
     "storeId": "<cloudflare-secrets-store-id>",
-    "dbToken": "machine-memory-db-token",
+    "apiToken": "machine-memory-api-token",
     "oauth": {
       "githubClientId": "machine-memory-github-client-id",
       "githubClientSecret": "machine-memory-github-client-secret",
@@ -101,7 +101,7 @@ Copy [`machine-memory.deploy.example.json`](https://github.com/jfalava/machine-m
 }
 ```
 
-`secretsStore` contains references only: `storeId` is the Cloudflare Secrets Store ID and each other value is a secret name already provisioned in that store. Secret values are never read by the CLI, committed to this file, or sent through Alchemy. `dbToken` is required for authenticated API and MCP-to-API requests. The `oauth` block is optional; omitting it preserves the disabled-MCP behavior.
+`secretsStore` contains references only: `storeId` is the Cloudflare Secrets Store ID and each other value is a secret name already provisioned in that store. Secret values are never read by the CLI, committed to this file, or sent through Alchemy. `apiToken` is required for authenticated API and MCP-to-API requests. The `oauth` block is optional; omitting it preserves the disabled-MCP behavior.
 
 `remote provision` does not create or rotate the bearer token and does not overwrite CLI keychain credentials. After deployment, configure a new CLI installation separately with `machine-memory remote setup --url <router-url> --token <value-from-secrets-store>`.
 
