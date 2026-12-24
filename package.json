@@ -11,9 +11,9 @@
     ],
     "catalogs": {
       "effect": {
-        "@effect/platform-node": "4.2.0",
-        "@effect/platform-bun": "4.2.0",
-        "effect": "4.2.0"
+        "@effect/platform-node": "4.2.2",
+        "@effect/platform-bun": "4.2.2",
+        "effect": "4.2.2"
       },
       "types": {
         "bun-types": "1.5.0",
@@ -67,7 +67,7 @@
     "tsrs": "catalog:build"
   },
   "overrides": {
-    "effect": "4.2.0"
+    "effect": "4.2.2"
   },
   "packageManager": "bun@1.5.0",
   "patchedDependencies": {
