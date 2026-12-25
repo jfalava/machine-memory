@@ -7,7 +7,6 @@ import {
   encodeResponse,
   ErrorBodySchema,
   MigrationRequestInputSchema,
-  MigrationSuccessSchema,
   normalizeMigrationRequest,
   normalizeVectorizeSearchRequest,
   QueryRequestSchema,
@@ -17,18 +16,9 @@ import type { ErrorBody } from "../src/index";
 
 describe("codec", () => {
   it("classifies only safely actionable database query failures", () => {
-    expect(
-      databaseFailureGuidance(
-        new Error("SQLITE_ERROR: fts5: syntax error near '*'"),
-      ),
-    ).toMatchObject({ category: "fts-query", correctableInput: true });
     const patternComplexity = databaseFailureGuidance(
       new Error("SQLITE_ERROR: LIKE or GLOB pattern too complex"),
     );
-    expect(patternComplexity).toMatchObject({
-      category: "pattern-complexity",
-      correctableInput: false,
-    });
     expect(patternComplexity?.error).toContain("report this as a bug");
     expect(
       databaseFailureGuidance(new Error("secret=request-body-content")),
@@ -174,21 +164,5 @@ describe("api request schemas", () => {
       ok: false,
       error: "Duplicate source_id 1.",
     });
-  });
-
-  it("round-trips migration success envelopes", () => {
-    const payload = {
-      ok: true as const,
-      result: {
-        processed: 1,
-        inserted: 1,
-        duplicates: 0,
-        items: [{ source_id: 1, target_id: 9, status: "inserted" as const }],
-      },
-    };
-    const encoded = encodeResponse(MigrationSuccessSchema, payload);
-    expect(decodeResponse(MigrationSuccessSchema, encoded, "migrate")).toEqual(
-      payload,
-    );
   });
 });

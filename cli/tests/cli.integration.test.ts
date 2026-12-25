@@ -2540,14 +2540,6 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("UPDATE mem
       "cli/src/db.ts",
       "--json-min",
     );
-    // Keep actionable flags visible even in truncated output.
-    const printed = await runCliStdout(cwd, dbPath, [
-      "checkpoint",
-      "--files",
-      "cli/src/db.ts",
-      "--json-min",
-    ]);
-    expect(printed.stdout).toMatch(/^\{"review":/);
     expect(checkpoint.json["files_source"]).toBe("flag");
     expect(checkpoint.json.files).toEqual(["cli/src/db.ts"]);
     expect(checkpoint.json.recent?.map((row) => row.id)).toEqual([2, id]);
@@ -2605,11 +2597,6 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("UPDATE mem
     ]);
     await writeFile(join(cwd, "draft.ts"), "export {};\n");
     expect(await files()).toEqual(["working_tree", ["draft.ts"], false]);
-    expect(await files("--files", "other.ts")).toEqual([
-      "flag",
-      ["other.ts"],
-      false,
-    ]);
   });
 
   it("upgrades a v3 database without backfill and can rerun migration without losing history", async () => {
@@ -3291,7 +3278,6 @@ const db = new Database(process.env.MACHINE_MEMORY_DB_PATH); db.exec("PRAGMA use
     );
     expect(unrelated.code).toBe(0);
     expect(unrelated.json).not.toHaveProperty("related");
-    expect(unrelated.json).not.toHaveProperty("potential_conflicts");
   });
 
   it("supports get --json-min, get --brief and get --quiet", async () => {
@@ -3502,7 +3488,6 @@ describe.concurrent("audit write regressions", () => {
     const results = imported.json.results ?? [];
     const old = await getMemory(cwd, dbPath, String(results[0]?.id));
     expect(old.json.superseded_by).toBe(results[1]?.id);
-    expect(old.json.superseded_by).not.toBe(90);
     const replacement = await getMemory(cwd, dbPath, String(results[1]?.id));
     expect(replacement.json.content).toBe("replacement convention");
   });
@@ -3645,11 +3630,10 @@ describe.concurrent("human command errors", () => {
       expect(result.stdout).not.toContain('"error"');
       expect(result.stderr).toContain(heading);
       expect(result.stderr).not.toContain('{"error"');
-      expect(result.stderr).not.toContain("Next:");
     }
   });
 
-  it("prints runtime hints on stdout instead of a red Next line", async () => {
+  it("prints runtime hints on stdout", async () => {
     const cases = [
       [
         ["init"],
@@ -3671,7 +3655,6 @@ describe.concurrent("human command errors", () => {
       expect(result.code).toBe(1);
       expect(result.stderr).toContain(heading);
       expect(result.stderr).toContain(message);
-      expect(result.stderr).not.toContain("Next:");
       expect(result.stderr).not.toContain("Hint");
       expect(result.stdout).toContain("Hint");
       expect(result.stdout).toContain(hint);

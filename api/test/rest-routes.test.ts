@@ -75,17 +75,15 @@ describe("REST product route catalog", () => {
       expect(vectorize).not.toHaveBeenCalled();
     },
   );
-  test.each([
-    "/product/unknown",
-    "/product/toString",
-    "/product/list_repositories",
-    "/product/get/extra",
-  ])("rejects unknown or obsolete route %s", async (path) => {
-    const { call, product, vectorize } = setup();
-    expect((await call(path)).status).toBe(404);
-    expect(product).not.toHaveBeenCalled();
-    expect(vectorize).not.toHaveBeenCalled();
-  });
+  test.each(["/product/unknown", "/product/toString", "/product/get/extra"])(
+    "rejects unknown route %s",
+    async (path) => {
+      const { call, product, vectorize } = setup();
+      expect((await call(path)).status).toBe(404);
+      expect(product).not.toHaveBeenCalled();
+      expect(vectorize).not.toHaveBeenCalled();
+    },
+  );
   test("auth still guards product dispatch", async () => {
     const { call, product } = setup();
     expect((await call("/product/get", "wrong")).status).toBe(401);

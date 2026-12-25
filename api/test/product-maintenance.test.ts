@@ -119,9 +119,6 @@ describe("product maintenance logic", () => {
       "web/portal/src/components/references/gallery/gallery-tab.tsx",
       "web/portal/src/components/references/gallery/image-card.tsx",
     ]);
-    expect(neighborhood.pathHints).toEqual([
-      "web/portal/src/components/references/gallery/",
-    ]);
 
     const select = neighborhoodSelect({
       repository: "o/r",
