@@ -1808,21 +1808,25 @@ test("a drain reports when the next one is due, and nothing when the queue is em
     .prepare("UPDATE memories SET content = ? WHERE id = ?")
     .bind("edited", id)
     .run();
+});
   const later = now + 3 * hour;
   embed.mockRejectedValueOnce(new Error("AI unavailable"));
   expect(await drain(later)).toBe(later + DRAIN_INTERVAL_MS);
   expect((await job(id))?.next_attempt_at).toBe(later + 1000);
 
-  // One drain embeds at most 20 memories; the rest wait for the next one.
-  for (let extra = 0; extra < 25; extra += 1) {
-    await insert(`batch ${extra}`);
-  }
-  embed.mockClear();
-  const busy = later + DRAIN_INTERVAL_MS;
-  expect(await drain(busy)).toBe(busy + DRAIN_INTERVAL_MS);
+test("one drain embeds at most 20 memories and leaves the rest for the next", async () => {
+  await db.batch(
+    Array.from({ length: 21 }, (_, item) =>
+      db
+        .prepare("INSERT INTO memories (repository, content) VALUES ('o/r', ?)")
+        .bind(`batch ${item}`),
+    ),
+  );
+  const now = Date.now();
+  expect(await drain(now)).toBe(now + DRAIN_INTERVAL_MS);
   expect(embed).toHaveBeenCalledTimes(20);
-  await drain(busy + DRAIN_INTERVAL_MS);
-  expect(embed).toHaveBeenCalledTimes(26);
+  await drain(now + DRAIN_INTERVAL_MS);
+  expect(embed).toHaveBeenCalledTimes(21);
 });
 
 test("a request wakes an idle coordinator but never shortens the pause after a drain", () => {
