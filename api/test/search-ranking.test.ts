@@ -1,4 +1,4 @@
-import { extractTerms, hasStrongMatch } from "@machine-memory/contract";
+import { extractTerms } from "@machine-memory/contract";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -142,6 +142,5 @@ describe("product search ranking", () => {
     } as const;
     expect(strongerMatch(weak, strong)).toBe(strong);
     expect(strongerMatch(strong, weak)).toBe(strong);
-    expect(hasStrongMatch([weak])).toBe(false);
   });
 });

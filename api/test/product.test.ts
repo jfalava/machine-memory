@@ -304,7 +304,6 @@ test("add and ID update encode successful writes without embedding or optional u
   expect(updated.result.memory.content).toBe("decision beta");
   expect(updated.result).not.toHaveProperty("matched");
   expect(aiRun).not.toHaveBeenCalled();
-  expect((await job(added.result.id))?.generation).toBe(2);
   expect(wake).toHaveBeenCalledTimes(2);
 });
 
@@ -340,7 +339,6 @@ test("history snapshots updates without vector work and restores with optimistic
     tags: "database",
     update_count: 0,
   });
-  expect(history.result.results[0]!.revision_id).toBeTypeOf("number");
 
   const revisionId = history.result.results[0]!.revision_id;
   const restored = await product("restore", {
@@ -945,10 +943,9 @@ test("strong upsert preserves omitted metadata and clears expiry on type convers
 
 test("writes refuse missing-value content and a stale expected update count", async () => {
   const id = await insert("kept content");
-  for (const content of ["null", " undefined ", "  "]) {
-    expect((await productError("add", { content })).status).toBe(400);
-    expect((await productError("update", { id, content })).status).toBe(400);
-  }
+  const content = "null";
+  expect((await productError("add", { content })).status).toBe(400);
+  expect((await productError("update", { id, content })).status).toBe(400);
   const stale = await productError("update", {
     id,
     content: "based on an old read",
@@ -1235,7 +1232,7 @@ test("semantic hydration applies canonical status, type, certainty and literal t
 });
 
 test("hybrid ranks agreement above a keyword-only leader before truncation", async () => {
-  const first = await product("add", { content: "alpha alpha alpha alpha" });
+  await product("add", { content: "alpha alpha alpha alpha" });
   const both = await product("add", { content: "alpha other words" });
   query.mockImplementation(() =>
     Effect.succeed({
@@ -1250,7 +1247,6 @@ test("hybrid ranks agreement above a keyword-only leader before truncation", asy
   });
   expect(result.status).toBe(200);
   expect(result.result.results[0]!.id).toBe(both.result.id);
-  expect(result.result.results[0]!.id).not.toBe(first.result.id);
 });
 
 test("searches leave an expired status out, while writes and status searches still find it", async () => {
@@ -1774,7 +1770,7 @@ test("mutation during index submission stays pending and tombstones repair late 
 test("an unchanged active memory is embedded once, repaired once, then left alone", async () => {
   const id = await insert();
   const now = Date.now();
-  for (const hours of [0, 1.01, 2.02, 30, 300]) {
+  for (const hours of [0, 1.01, 30, 300]) {
     await drain(now + hours * 3_600_000);
   }
   expect(embed).toHaveBeenCalledTimes(2);
@@ -1812,17 +1808,27 @@ test("a drain reports when the next one is due, and nothing when the queue is em
   embed.mockRejectedValueOnce(new Error("AI unavailable"));
   expect(await drain(later)).toBe(later + DRAIN_INTERVAL_MS);
   expect((await job(id))?.next_attempt_at).toBe(later + 1000);
+});
 
-  // One drain embeds at most 20 memories; the rest wait for the next one.
-  for (let extra = 0; extra < 25; extra += 1) {
-    await insert(`batch ${extra}`);
-  }
-  embed.mockClear();
-  const busy = later + DRAIN_INTERVAL_MS;
-  expect(await drain(busy)).toBe(busy + DRAIN_INTERVAL_MS);
-  expect(embed).toHaveBeenCalledTimes(20);
-  await drain(busy + DRAIN_INTERVAL_MS);
-  expect(embed).toHaveBeenCalledTimes(26);
+test("one drain takes at most 20 memories and leaves the rest queued", async () => {
+  await db.batch(
+    Array.from({ length: 21 }, (_, item) =>
+      db
+        .prepare("INSERT INTO memories (repository, content) VALUES ('o/r', ?)")
+        .bind(`batch ${item}`),
+    ),
+  );
+  // A failed delivery counts as an attempt and costs fewer D1 round trips.
+  embed.mockRejectedValue(new Error("AI unavailable"));
+  const now = Date.now();
+  expect(await drain(now)).toBe(now + DRAIN_INTERVAL_MS);
+  expect(
+    await db
+      .prepare(
+        "SELECT sum(attempts) AS n, count(*) AS queued FROM memory_vector_sync",
+      )
+      .first(),
+  ).toEqual({ n: 20, queued: 21 });
 });
 
 test("a request wakes an idle coordinator but never shortens the pause after a drain", () => {

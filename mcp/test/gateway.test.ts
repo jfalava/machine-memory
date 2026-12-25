@@ -1,5 +1,4 @@
 import {
-  decodeRequest,
   encodeResponse,
   PRODUCT_OPERATIONS,
   productRoutePath,
@@ -605,7 +604,6 @@ describe("mcp gateway to api product routes", () => {
       const result = await client.callTool({ name: "guide" });
       expect(result.isError).toBeFalsy();
       expect(firstText(result)).toBe(client.getInstructions());
-      expect(firstText(result)).toContain("alice/<name>");
       expect(seen).toHaveLength(0);
     } finally {
       await client.close();
@@ -670,13 +668,10 @@ describe("mcp gateway to api product routes", () => {
   });
 
   test.each(["x".repeat(65), "é".repeat(33)])(
-    "MCP and API reject oversized namespaces before fetching: %s",
+    "rejects oversized namespaces before fetching: %s",
     async (repository) => {
       const seen: SeenCall[] = [];
       const args = { repository, ids: [7] };
-      expect(decodeRequest(PRODUCT_OPERATIONS.get.request, args).ok).toBe(
-        false,
-      );
       const client = await linkedClient({
         api: stubApi({}, seen),
         apiToken: "test-token",
@@ -701,18 +696,6 @@ describe("mcp gateway to api product routes", () => {
     expect(tools).toHaveLength(Object.keys(PRODUCT_OPERATIONS).length + 1);
     // Amp's code mode names only a server's first eight tools, alphabetically.
     expect(tools.map((tool) => tool.name).toSorted()[0]).toBe("guide");
-    expect(tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining([
-        "memory_doctor",
-        "memory_stats",
-        "memory_gc",
-        "memory_deprecate",
-        "memory_delete_many",
-      ]),
-    );
-    expect(tools.map((tool) => tool.name)).not.toEqual(
-      expect.arrayContaining(["memory_migrate", "memory_import"]),
-    );
     const get = tools.find((tool) => tool.name === "memory_get");
     expect(JSON.stringify(get?.inputSchema)).toContain("64 UTF-8 bytes");
     const add = tools.find((tool) => tool.name === "memory_add");

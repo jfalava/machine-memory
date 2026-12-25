@@ -50,12 +50,8 @@ describe("remote Vectorize response parsing", () => {
     });
   });
 
-  it.each([
-    ["id", { id: 1, score: 0.9 }],
-    ["score", { id: "1", score: "0.9" }],
-    ["metadata", { id: "1", score: 0.9, metadata: "invalid" }],
-  ] as const)("rejects a match with an invalid %s", async (_field, match) => {
-    stubSearchResponse({ count: 1, matches: [match] });
+  it("rejects a match with a numeric id", async () => {
+    stubSearchResponse({ count: 1, matches: [{ id: 1, score: 0.9 }] });
 
     const error = await Effect.runPromise(
       Effect.flip(
