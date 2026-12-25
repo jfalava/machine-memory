@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
+    globalSetup: ["tests/global-setup.ts"],
     // Integration cases launch up to two dozen Bun processes while all
     // workspaces test. The slowest takes 8s alone on a 4-core host and passed
     // 15s on a Workers Builds machine, which reruns the check before deploying.
