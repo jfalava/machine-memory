@@ -1810,7 +1810,7 @@ test("a drain reports when the next one is due, and nothing when the queue is em
   expect((await job(id))?.next_attempt_at).toBe(later + 1000);
 });
 
-test("one drain embeds at most 20 memories and leaves the rest for the next", async () => {
+test("one drain takes at most 20 memories and leaves the rest queued", async () => {
   await db.batch(
     Array.from({ length: 21 }, (_, item) =>
       db
@@ -1818,11 +1818,17 @@ test("one drain embeds at most 20 memories and leaves the rest for the next", as
         .bind(`batch ${item}`),
     ),
   );
+  // A failed delivery counts as an attempt and costs fewer D1 round trips.
+  embed.mockRejectedValue(new Error("AI unavailable"));
   const now = Date.now();
   expect(await drain(now)).toBe(now + DRAIN_INTERVAL_MS);
-  expect(embed).toHaveBeenCalledTimes(20);
-  await drain(now + DRAIN_INTERVAL_MS);
-  expect(embed).toHaveBeenCalledTimes(21);
+  expect(
+    await db
+      .prepare(
+        "SELECT sum(attempts) AS n, count(*) AS queued FROM memory_vector_sync",
+      )
+      .first(),
+  ).toEqual({ n: 20, queued: 21 });
 });
 
 test("a request wakes an idle coordinator but never shortens the pause after a drain", () => {
