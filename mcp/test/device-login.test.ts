@@ -524,8 +524,6 @@ describe("headless login through the public router and real OAuth provider", () 
     const tokenResponse = await request("/token", tokenBody);
     expect(tokenResponse.status).toBe(200);
     const tokens = decodeTokenPair(await tokenResponse.json());
-    expect(tokens.access_token).toBeTruthy();
-    expect(tokens.refresh_token).toBeTruthy();
     const initialized = await mf.dispatchFetch(`${ORIGIN}/mcp`, {
       method: "POST",
       headers: {

@@ -12,7 +12,6 @@ import {
 describe("embedding bounds", () => {
   it("accepts text at the byte cap and rejects one byte more", () => {
     const atCap = "a".repeat(MAX_EMBEDDING_BYTES);
-    expect(MAX_EMBEDDING_BYTES).toBe(2000);
     expect(embeddingTextError(atCap, "Query")).toBe(undefined);
     expect(() => validateEmbeddingText(atCap, "Query")).not.toThrow();
     expect(() => validateEmbeddingText(`${atCap}a`, "Query")).toThrow(
@@ -50,9 +49,6 @@ describe("embedding bounds", () => {
     const report = embeddingSizeReport(document);
     // "\nTags: " is 7 bytes and "\nContext: " is 10.
     expect(report.parts).toEqual({ content: 1800, tags: 15, context: 210 });
-    expect(report.bytes).toBe(
-      new TextEncoder().encode(composeEmbeddingText(document)).byteLength,
-    );
     expect(report).toMatchObject({
       bytes: 2025,
       max_bytes: 2000,

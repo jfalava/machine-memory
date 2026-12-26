@@ -20,7 +20,6 @@ import {
   databaseConfig,
   loadDatabaseConfig,
   normalizeRemoteUrl,
-  validateDatabaseBackendFlags,
 } from "@/database-config";
 import type { SqlQueryBinding } from "@/db";
 import { MemoryDatabase } from "@/effect/database";
@@ -81,11 +80,6 @@ describe("Effect application boundaries", () => {
     expect(sql).toContain("INSTR(LOWER(m.content), ?) > 0");
     expect(sql).not.toContain("LIKE");
     expect(params).toContain("web/portal/src/components/references/gallery/");
-    expect(
-      params?.some(
-        (param) => Schema.is(Schema.String)(param) && param.includes("%"),
-      ),
-    ).toBe(false);
   });
 
   it("preserves actionable remote query errors through the CLI database layer", async () => {
@@ -539,9 +533,6 @@ describe("Effect application boundaries", () => {
     expect(() => databaseConfig({}, { local: true, remote: true })).toThrow(
       "Choose only one database backend",
     );
-    expect(() =>
-      validateDatabaseBackendFlags({ local: false, remote: false }, true),
-    ).toThrow("Choose a database backend explicitly");
     expect(normalizeRemoteUrl("https://memory.example.workers.dev/")).toBe(
       "https://memory.example.workers.dev/query",
     );

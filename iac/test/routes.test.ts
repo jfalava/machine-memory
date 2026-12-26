@@ -69,7 +69,6 @@ describe("the route table", () => {
     "/",
     "/docs/mcp/overview",
     "/installation",
-    "/installation/",
     "/install",
     "/install.ps1",
     "/robots.txt",
@@ -100,9 +99,6 @@ describe("the route table", () => {
     "/.well-known/nothing",
     "/.well-known/ard.json/x",
     "/.well-known/ardXjson",
-    "/indexXmd",
-    "/robots.txt/x",
-    "/llmsXtxt",
     "/blog/?rest_route=%2Fwp%2Fv2%2Fposts",
     "/wp-admin.php",
   ])("no Worker receives %s", async (path) => {

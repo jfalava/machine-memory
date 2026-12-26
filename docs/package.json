@@ -11,8 +11,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "bun run lint:oxlint && bun run lint:docs",
-    "lint:docs": "astro build --silent && nimbus-docs lint",
-    "lint:docs:fix": "astro build --silent && nimbus-docs lint --fix",
+    "lint:docs": "DOCS_ONE_CARD=1 astro build --silent --outDir node_modules/.lint-dist && nimbus-docs lint",
+    "lint:docs:fix": "DOCS_ONE_CARD=1 astro build --silent --outDir node_modules/.lint-dist && nimbus-docs lint --fix",
     "lint:fix": "bun run lint:oxlint:fix && bun run lint:docs:fix",
     "lint:oxlint": "astro sync && oxlint --type-aware --type-check --report-unused-disable-directives-severity=error src",
     "lint:oxlint:fix": "astro sync && oxlint --type-aware --type-check --report-unused-disable-directives-severity=error src --fix",
@@ -25,9 +25,9 @@
   "dependencies": {
     "@cloudflare/nimbus-docs": "0.20.2",
     "@iconify-json/ph": "1.2.2",
-    "@jfalava/ui-astro": "0.6.1",
-    "@jfalava/ui-brand": "0.5.0",
-    "@jfalava/ui-og": "0.5.0",
+    "@jfalava/ui-astro": "0.7.0",
+    "@jfalava/ui-brand": "0.6.0",
+    "@jfalava/ui-og": "0.6.0",
     "astro": "7.4.14",
     "astro-icon": "1.2.0"
   },

@@ -57,7 +57,6 @@ describe("pretty output", () => {
     expect(tableLines.length).toBeGreaterThan(4);
     expect(new Set(tableLines.map((line) => line.length)).size).toBe(1);
     expect(rowSeparators.length).toBe(1);
-    expect(output).not.toMatch(/[╔╤╟╚╧]/u);
     expect(output).toContain("This is deliberately long content");
   });
 

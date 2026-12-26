@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, inject, it } from "vitest";
 
 import { decodeCliOutput } from "./fixtures/cli-output";
 
@@ -23,7 +23,7 @@ beforeEach(() => {
 function checkpoint(...flags: string[]) {
   return execFileSync(
     "bun",
-    ["run", resolve("src/app.ts"), "checkpoint", "--local", ...flags],
+    ["run", inject("cliBundle"), "checkpoint", "--local", ...flags],
     {
       cwd,
       encoding: "utf8",

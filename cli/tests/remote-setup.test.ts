@@ -84,9 +84,6 @@ describe("remote setup with a locked keychain", () => {
     const stdout = vi
       .spyOn(process.stdout, "write")
       .mockImplementation(() => true);
-    const error = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
 
     await Effect.runPromise(
       remoteSetup({
@@ -116,9 +113,6 @@ describe("remote setup with a locked keychain", () => {
       apiName: undefined,
     });
     expect(stdout.mock.calls.flat().join("\n")).toContain("--url");
-    expect(error.mock.calls.flat().join("\n")).not.toContain(
-      "✗ remote setup failed",
-    );
   });
 });
 

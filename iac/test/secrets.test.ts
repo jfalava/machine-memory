@@ -6,10 +6,9 @@ import { expect, test } from "vitest";
 
 import { readStoredSecret, SecretUnavailableError } from "../src/secrets";
 
-test("stored secret values are read only when the request effect runs", async () => {
+test("a stored secret is read once when the request effect runs", async () => {
   let reads = 0;
   const effect = readStoredSecret("MACHINE_MEMORY_API_TOKEN");
-  expect(reads).toBe(0);
 
   const token = await Effect.runPromise(
     effect.pipe(

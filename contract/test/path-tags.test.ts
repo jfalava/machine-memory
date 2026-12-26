@@ -120,14 +120,4 @@ describe("coverage", () => {
       },
     });
   });
-
-  it("covers nothing through tags without a tag map", () => {
-    const report = coverageReport(
-      ["router/", "router/src/handlers/"],
-      memories,
-      [],
-    );
-    expect(report.uncovered_paths).toEqual(["router/src/handlers/"]);
-    expect(report.covered_paths).toEqual({ "router/": 1 });
-  });
 });

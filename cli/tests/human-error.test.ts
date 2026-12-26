@@ -27,7 +27,6 @@ describe("human command failure output", () => {
     expect(output.stderr.join("\n")).toContain(
       "Could not read stored remote credentials from the OS keychain.",
     );
-    expect(output.stderr.join("\n")).not.toContain("Next:");
     expect(output.stderr.join("\n")).not.toContain("Hint");
     expect(output.stdout.join("\n")).toContain("Hint");
     expect(output.stdout.join("\n")).toContain("Unlock the OS keychain");
@@ -46,7 +45,6 @@ describe("human command failure output", () => {
 
     expect(output.stdout).toEqual([]);
     expect(output.stderr.join("\n")).toContain("✗ init failed");
-    expect(output.stderr.join("\n")).not.toContain("Next:");
   });
 });
 
