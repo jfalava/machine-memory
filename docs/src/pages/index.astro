@@ -80,7 +80,7 @@ const queryCommand = `machine-memory query "package manager" \\
 >
   <section class="border-border border-b">
     <div class="mx-auto max-w-5xl px-6 pt-16 pb-16 sm:pt-24">
-      <h1 class="hero-title text-foreground max-w-3xl text-balance">
+      <h1 class="hero-title max-w-3xl text-balance text-(--jfa-heading)">
         Memory that outlives every session
       </h1>
       <p class="text-muted-foreground mt-6 max-w-2xl text-lg leading-relaxed text-pretty">
@@ -99,7 +99,7 @@ const queryCommand = `machine-memory query "package manager" \\
   </section>
 
   <section class="mx-auto max-w-5xl px-6 py-16">
-    <h2 class="section-title text-foreground">Install</h2>
+    <h2 class="section-title text-(--jfa-heading)">Install</h2>
     <Tabs syncKey="os" class="mt-6 max-w-2xl">
       <TabItem label="Linux and macOS">
         <pre class="bg-card text-foreground ring-border overflow-x-auto rounded-lg p-4 font-mono text-sm ring"><code>curl -fsSL https://machine-memory.jfa.dev/install | bash</code></pre>
@@ -111,7 +111,7 @@ const queryCommand = `machine-memory query "package manager" \\
   </section>
 
   <section class="mx-auto max-w-5xl px-6 pb-16">
-    <h2 class="section-title text-foreground">Try it</h2>
+    <h2 class="section-title text-(--jfa-heading)">Try it</h2>
     <p class="text-muted-foreground mt-4 max-w-2xl leading-relaxed text-pretty">
       Store a decision, then retrieve it by meaning.
     </p>
@@ -130,7 +130,7 @@ const queryCommand = `machine-memory query "package manager" \\
   </section>
 
   <section class="mx-auto max-w-5xl px-6 pb-16">
-    <h2 class="section-title text-foreground">What it does</h2>
+    <h2 class="section-title text-(--jfa-heading)">What it does</h2>
     <div class="mt-6 grid gap-4 sm:grid-cols-2">
       {features.map((feature) => (
         <article class="bg-card ring-border rounded-lg p-5 shadow-sm ring">
@@ -147,7 +147,7 @@ const queryCommand = `machine-memory query "package manager" \\
   </section>
 
   <section class="mx-auto max-w-5xl px-6 pb-24">
-    <h2 class="section-title text-foreground">Explore the docs</h2>
+    <h2 class="section-title text-(--jfa-heading)">Explore the docs</h2>
     <ul class="mt-6 grid list-none gap-x-8 gap-y-4 p-0 sm:grid-cols-2">
       {guides.map((guide) => (
         <li class="border-border m-0 border-t pt-3">
