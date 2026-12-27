@@ -5,9 +5,9 @@ import { drawCard } from "./og/_card";
 export const prerender = true;
 
 // The site's card, for pages without one of their own.
-export async function GET() {
+export function GET(): Response {
   return new Response(
-    await drawCard({
+    drawCard({
       path: "/",
       title: config.title,
       description: config.description,
