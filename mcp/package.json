@@ -1,6 +1,6 @@
 {
   "name": "@machine-memory/mcp",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,22 +15,22 @@
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "catalog:iac",
-    "@cloudflare/workers-oauth-provider": "1.4.0",
+    "@cloudflare/workers-oauth-provider": "1.5.0",
     "@cloudflare/workers-types": "catalog:types",
     "@effect/platform-bun": "catalog:effect",
     "@effect/platform-node": "catalog:effect",
     "@machine-memory/contract": "workspace:*",
-    "@modelcontextprotocol/server": "2.4.0",
-    "agents": "0.35.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "agents": "0.38.1",
     "alchemy": "catalog:iac",
     "effect": "catalog:effect"
   },
   "devDependencies": {
     "@jfalava/router": "catalog:iac",
-    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "bun-types": "catalog:types",
     "esbuild": "0.28.2",
-    "miniflare": "5.20261201.0-beta",
+    "miniflare": "5.20261217.1",
     "oxfmt": "catalog:build",
     "oxlint": "catalog:build",
     "vitest": "catalog:build"
