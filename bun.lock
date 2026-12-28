@@ -160,7 +160,7 @@
       "@oxlint/plugins": "1.99.0",
       "oxfmt": "0.84.0",
       "oxlint": "1.99.0",
-      "tla": "0.0.23",
+      "tla": "0.0.33",
       "tsrs": "7.1.0",
       "vitest": "5.1.2",
       "wrangler": "4.177.0",
@@ -1394,7 +1394,7 @@
 
     "tinyps": ["tinyps@0.5.2", "", {}, "sha512-sYhvdbpuo2rGE7u/jPUMiZz4H2LCaOodUtRD9ot4DLNFQbr884g9zozoJnxLI+1r4hXqWkmdHUl8Yig2Rllxxw=="],
 
-    "tla": ["tla@0.0.23", "", { "dependencies": { "@typescript/typescript6": "6.0.2" }, "bin": { "tla": "dist/cli.js" } }, "sha512-ODXX0hS8WYcu+2KyPBbwhM5/N2Yn0u1UPoQlvcU5HRyusUSPEhoZAPVUoD6y4vAi8oTJoSVqjE6yJV7vRFYKOQ=="],
+    "tla": ["tla@0.0.33", "", { "dependencies": { "@typescript/typescript6": "6.0.2" }, "bin": { "tla": "dist/cli.js" } }, "sha512-cAlc0UEqP+RaqAVN0xpOcJltqSKShvWOui8O18BNdiIbMXgcBGraUh//hH5jhvPWdL4DFgITxwXSTt6iN93iYg=="],
 
     "trim-lines": ["trim-lines@3.0.1", "", {}, "sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg=="],
 
