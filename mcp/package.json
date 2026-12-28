@@ -30,7 +30,7 @@
     "@modelcontextprotocol/client": "2.6.0",
     "bun-types": "catalog:types",
     "esbuild": "0.28.2",
-    "miniflare": "5.20261201.0-beta",
+    "miniflare": "5.20261217.1",
     "oxfmt": "catalog:build",
     "oxlint": "catalog:build",
     "vitest": "catalog:build"

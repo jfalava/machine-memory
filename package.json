@@ -17,13 +17,13 @@
       },
       "types": {
         "bun-types": "1.5.0",
-        "@cloudflare/workers-types": "5.20261202.1"
+        "@cloudflare/workers-types": "5.20261223.1"
       },
       "iac": {
         "alchemy": "2.0.0-beta.88",
         "@alchemy.run/cloudflare": "2.0.0-beta.88",
         "@alchemy.run/test": "2.0.0-beta.88",
-        "@jfalava/router": "0.1.0"
+        "@jfalava/router": "0.1.2"
       },
       "build": {
         "@effect/tsgo": "0.80.0",

@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "bun-types": "catalog:types",
-    "miniflare": "5.20261201.0-beta",
+    "miniflare": "5.20261217.1",
     "oxfmt": "catalog:build",
     "oxlint": "catalog:build",
     "tla": "catalog:build",
