@@ -13,6 +13,8 @@
  * Vectorize applying mutations late (each index write lands at once).
  */
 
+import { TLA } from "tla";
+
 type Status = "active" | "inactive" | "deleted";
 /** When memory_vector_sync.next_attempt_at falls: now, after a backoff, an hour after delivery, or never. */
 type Wait = "none" | "backoff" | "repair" | "never";
@@ -91,7 +93,6 @@ export const write = (change: "edit" | "retire" | "delete") => {
 
 /**
  * VectorCoordinator.wake: wakeAlarmAt moves an unset or distant alarm to now + WAKE_DELAY_MS.
- * @fair
  */
 export const wake = () => {
   if (wakesInFlight === 0) {
@@ -103,10 +104,10 @@ export const wake = () => {
     alarm = "near";
   }
 };
+TLA.fair(wake);
 
 /**
  * Time passes: every next_attempt_at and last_delivered_at + REPAIR_INTERVAL_MS falls due.
- * @fair
  */
 export const tick = () => {
   if (wait !== "backoff" && wait !== "repair") {
@@ -117,10 +118,10 @@ export const tick = () => {
   }
   wait = "none";
 };
+TLA.fair(tick);
 
 /**
  * The alarm fires. Before any I/O the handler sets the fallback alarm and clears the flag.
- * @fair
  */
 export const fire = () => {
   if (phase !== "idle" || alarm === "unset") {
@@ -130,8 +131,8 @@ export const fire = () => {
   wokenDuringDrain = false;
   phase = "select";
 };
+TLA.fair(fire);
 
-/** @fair */
 export const select = () => {
   if (phase !== "select") {
     return;
@@ -144,10 +145,10 @@ export const select = () => {
   jobDelivered = delivered;
   phase = "read";
 };
+TLA.fair(select);
 
 /**
  * currentVector reads the row: no vector for a deleted or inactive memory, else it embeds.
- * @fair
  */
 export const readVector = (aiFails: boolean) => {
   if (phase !== "read") {
@@ -165,8 +166,8 @@ export const readVector = (aiFails: boolean) => {
   jobVector = vector;
   phase = "check";
 };
+TLA.fair(readVector);
 
-/** @fair */
 export const checkGeneration = () => {
   if (phase !== "check") {
     return;
@@ -178,10 +179,10 @@ export const checkGeneration = () => {
   }
   phase = "index";
 };
+TLA.fair(checkGeneration);
 
 /**
  * index.upsert or index.deleteByIds.
- * @fair
  */
 export const writeIndex = (vectorizeFails: boolean) => {
   if (phase !== "index") {
@@ -198,10 +199,10 @@ export const writeIndex = (vectorizeFails: boolean) => {
   indexed = jobVector;
   phase = "mark";
 };
+TLA.fair(writeIndex);
 
 /**
  * UPDATE ... SET delivered_generation WHERE generation = job.generation.
- * @fair
  */
 export const markDelivered = () => {
   if (phase !== "mark") {
@@ -215,10 +216,10 @@ export const markDelivered = () => {
   next = "near";
   phase = "end";
 };
+TLA.fair(markDelivered);
 
 /**
  * recordFailure: UPDATE ... next_attempt_at = backoff WHERE generation = job.generation.
- * @fair
  */
 export const recordFailure = () => {
   if (phase !== "fail") {
@@ -230,10 +231,10 @@ export const recordFailure = () => {
   next = "near";
   phase = "end";
 };
+TLA.fair(recordFailure);
 
 /**
  * nextDueAt after a drain that found nothing due: undefined when nothing is queued.
- * @fair
  */
 export const nextDue = () => {
   if (phase !== "nextDue") {
@@ -248,10 +249,10 @@ export const nextDue = () => {
   }
   phase = "end";
 };
+TLA.fair(nextDue);
 
 /**
  * The handler's tail: a wake during the drain keeps the fallback alarm.
- * @fair
  */
 export const finish = () => {
   if (phase !== "end") {
@@ -267,6 +268,7 @@ export const finish = () => {
     alarm = "far";
   }
 };
+TLA.fair(finish);
 
 /** The row never claims a generation it has not reached. */
 export const deliveredNotAhead = () => delivered <= generation;
@@ -283,6 +285,6 @@ export const queuedWorkIsScheduled = () =>
   wakesInFlight > 0;
 
 /** Once writes and failures stop, the index ends up matching the memory and stays that way. */
-/** @eventuallyAlways */
-export const indexConverges = () =>
-  delivered === generation && indexed === expectedIndex();
+export const indexConverges = TLA.eventually(
+  TLA.always(() => delivered === generation && indexed === expectedIndex()),
+);

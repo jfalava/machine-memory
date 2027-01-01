@@ -30,22 +30,20 @@ interface SectionProps {
 
 export async function getStaticPaths() {
   const { groups } = await getIndexedTopLevel();
-  return (
-    groups
-      // Versioning: hidden versions don't get a per-section llms.txt
-      // index. They're URL-reachable for direct navigation, but every
-      // agent-discovery surface should treat them as if they don't exist.
-      .filter((group) => !group.hidden)
-      .map((group) => ({
-        params: { section: group.slug },
-        // SAFETY: IndexedGroup fields mirror SectionProps exactly.
-        props: {
-          slug: group.slug,
-          label: group.label,
-          members: group.members,
-        },
-      }))
-  );
+  return groups
+    // Versioning: hidden versions don't get a per-section llms.txt
+    // index. They're URL-reachable for direct navigation, but every
+    // agent-discovery surface should treat them as if they don't exist.
+    .filter((group) => !group.hidden)
+    .map((group) => ({
+      params: { section: group.slug },
+      // SAFETY: IndexedGroup fields mirror SectionProps exactly.
+      props: {
+        slug: group.slug,
+        label: group.label,
+        members: group.members,
+      },
+    }));
 }
 
 export async function GET({ props }: { props: SectionProps }) {
