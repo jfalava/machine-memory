@@ -21,7 +21,7 @@
     "@effect/platform-node": "catalog:effect",
     "@machine-memory/contract": "workspace:*",
     "@modelcontextprotocol/server": "2.6.0",
-    "agents": "0.38.1",
+    "agents": "0.39.0",
     "alchemy": "catalog:iac",
     "effect": "catalog:effect"
   },
